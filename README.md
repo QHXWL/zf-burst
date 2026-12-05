@@ -100,10 +100,11 @@ Page **Burst speed** in the Fenestra menu (menu text on the camera is in English
 The module keeps checking the release mode while Fenestra runs and changes the bit depth after you switch into or out of H+.
 Before a burst, the **Now** row tells you which bit depth the camera will use.
 
-The choice is remembered across power-off. Each change creates a small file `FENESTRA/zfbsNNNN.sel` (for example
-`zfbs0003.sel`, text `zf-burst h=1 s=2`; `h` 1 = 12-bit on, 0 = off; `s` 0 / 1 / 2 = 14 / 15 / 16 fps); at start the newest
-one is applied. Fenestra's card access can only
-create files, so older ones stay; you may delete them on a computer (keep the newest).
+The choice is remembered across power-off in one small file, `FENESTRA/zfbs.sel` (text `zf-burst h=1 s=2`; `h` 1 = 12-bit
+on, 0 = off; `s` 0 / 1 / 2 = 14 / 15 / 16 fps), rewritten on each change. Fenestra's card access can only create files, so
+the module deletes the old file first with the camera's own card delete function. Versions up to v0.2.0 created a new
+`zfbsNNNN.sel` for every change: at the first start of this version the newest of those is applied and saved as `zfbs.sel`,
+and the numbered files are deleted.
 
 **Power-off while in H+:** the bit depth is a camera setting, and the camera may store it when it is switched off. If the
 camera is switched off in H+ and later started without Fenestra (or with this module disabled), NEF may stay 12-bit in every
@@ -136,10 +137,11 @@ cc -std=c11 -w -I src -I /path/to/Fenestra/include -o test_logic tests/test_logi
 |---|---|
 | Preflight words match the C 3.01 firmware (stock EG and two Fenestra link81 cores) | passed |
 | `.wlm` package validation for `zf-c301`; the release `.wlm` is reproduced byte-for-byte by Fenestra's `build_sdk_module.py` | passed |
-| Host unit test `tests/test_logic.c`: H+ detection; bit depth for H+ / CH / CL / S / C15 / C30 / unread values, option on / off, stopping; interval words for 14 / 15 / 16 fps, accepted and foreign words; save file name, parser and format; status text; all texts drawable in every UI language and at most 27 characters | passed |
+| Host unit test `tests/test_logic.c`: H+ detection; bit depth for H+ / CH / CL / S / C15 / C30 / unread values, option on / off, stopping; interval words for 14 / 15 / 16 fps, accepted and foreign words; save file name, parser and format; remove paths and migration from numbered files; status text; all texts drawable in every UI language and at most 27 characters | passed |
 | zf-qemu on the link81 Fenestra firmware, H+ selected: after Fenestra activation the capture's bit-depth flag (`0x0A03CD91A8`) changed from 1 (14-bit) to 0 (12-bit) and stayed 0; without the module it stayed 1 | passed |
 | zf-qemu, wrong firmware (one preflight value changed in a test build): the module stays inactive and the bit-depth flag stays 1 | passed |
 | zf-qemu, saved choice 16 fps: the three 12-bit H+ interval words became 62 ms, the 14-bit words stayed 89 / 89 / 120 ms, bit-depth flag 0 | passed |
+| zf-qemu, v0.3.0 one save file: five numbered `zfbs0000…0004.sel` (newest 16 fps) → 16 fps applied, card afterwards holds only `ZFBS.SEL` (`h=1 s=2`); with `zfbs.sel` (15 fps) plus numbered files → `zfbs.sel` wins (66 ms), numbered files deleted, `zfbs.sel` unchanged; a test build that rewrites `zfbs.sel` at start deleted and recreated it | passed |
 | Nikon Zf C 3.01 with Fenestra (real camera), mechanical shutter: NEF in H+ at 13.8–14.0 / 15.0–15.2 / 16.1 fps (1/500 s) for 14 / 15 / 16 fps, and 14.2 / 16.0 fps (1/2000 s) for 14 / 16 fps; intervals of 58–50 ms all stopped at 16.4 fps (1/500 s) and 16.8 fps (1/2000 s) | passed |
 
 Not measured: the H+ rate with the electronic shutter, the 15 / 16 fps rates with the electronic front-curtain shutter, and how

@@ -85,13 +85,17 @@ second word.
    (`0x0A02B71FD8`, `…FE8`, `…FF8`, 8 bytes each: 12-bit ms low, 14-bit ms high). Each must have the stock 14-bit half and a
    12-bit half that is stock or a value the module writes (66, 62; 58–50 from test builds), otherwise "table foreign" and the
    table is never written.
-4. Opens `card.files`, applies the newest `zfbsNNNN.sel`, builds the page.
+4. Opens `card.files`, allocates a 64-byte `core.memory` buffer for file paths, declares the camera's card delete function
+   `remove(path)` (`0x402E6B78`, the serialized wrapper next to the rename Fenestra uses; its first word and its call
+   `bl 0x408CD280` at `0x402E6BA0` are part of the preflight), reads `zfbs.sel`, builds the page. Saving: `remove`, then
+   create `zfbs.sel` with `card.files`. Numbered `zfbsNNNN.sel` files from earlier versions are found by an exponential +
+   binary search; if `zfbs.sel` is missing the newest is applied and saved as `zfbs.sel`, then all of them are deleted.
 5. While idle, every few calls: reads the two release-mode words (`FX_MACHINE_READ`, 8 bytes at `0x0A03CD9188` and
    `0x0A03CD9190`), reads `0x0600040A`, and if it differs from the wanted value (`0` in H+ with the option on, else `1`) calls
    `prop_set` and reads it back; then reads the three table words and writes (`FX_MACHINE_WRITE` to the physical address, then
    `FX_MACHINE_CLEAN`) each whose 12-bit half differs from the chosen speed. The status row is redrawn only when its text changed.
 6. On STOP: `prop_set(0x0600040A, 1)`, then the stock table words.
 
-Resources: Fenestra services `core.machine`, `core.translation` (optional: without it *H+ speed* is off) and `card.files`
-(optional: without it the choice is not remembered), two native function bindings, no hooks, no code pages, no memory
-allocation, default stacks.
+Resources: Fenestra services `core.machine`, `core.translation` (optional: without it *H+ speed* is off), `card.files`
+(optional: without it the choice is not remembered) and `core.memory` (one 64-byte path buffer; without it the choice is
+written once and not updated), three native function bindings, no hooks, no code pages, default stacks.

@@ -74,6 +74,22 @@ int main(void) {
     { char t[24]; sp = 1u; on = 1u; sel_format(t, sizeof(t)); ok(strcmp(t, "zf-burst h=1 s=1\n") == 0, "sel format"); }
     sp = 0u;
 
+    /* one zfbs.sel: paths for the firmware remove, migration from numbered files */
+    { char t[32]; uint32_t n = sel_path(t, sizeof(t), SEL_FILE);
+      ok(strcmp(t, "A:\\FENESTRA\\zfbs.sel") == 0 && n == 21u, "main path");
+      char nm[16]; sel_name(nm, 0x1fu); n = sel_path(t, sizeof(t), nm);
+      ok(strcmp(t, "A:\\FENESTRA\\zfbs001f.sel") == 0 && n == 25u && n <= MEM_BYTES - LEG_OFF, "numbered path fits"); }
+    ok(NPRE == 8u && k_pre_va[6] == RM_ADDR && k_pre_val[6] == 0xf81e0ff4u, "remove wrapper in preflight");
+    save_pending = 0u; have_main = 0u; sel_last1 = 33u; rm_h = 7u; load_done();
+    ok(save_pending == 1u && leg_n == 33u, "numbered only: save zfbs.sel, then delete 33");
+    save_pending = 0u; have_main = 1u; sel_last1 = 4u; load_done();
+    ok(save_pending == 0u && leg_n == 4u, "zfbs.sel + numbered: keep zfbs.sel, delete numbered");
+    save_pending = 0u; have_main = 1u; sel_last1 = 0u; load_done();
+    ok(save_pending == 0u && leg_n == 0u, "zfbs.sel only: nothing to do");
+    save_pending = 0u; have_main = 0u; sel_last1 = 3u; rm_h = 0u; load_done();
+    ok(save_pending == 1u && leg_n == 0u, "no remove: first zfbs.sel only, numbered kept");
+    save_pending = 0u; have_main = 0u; sel_last1 = 0u; leg_n = 0u; rm_h = 0u; stage = 0u;
+
     char s[64];
     err = 0; rel_a = 1u; rel_b = 2u; bits = 0u; status_text(s, sizeof(s));
     ok(strcmp(s, "H+, 12-bit") == 0, s);

@@ -77,11 +77,14 @@ NEF (RAW) 和 NEF + JPEG/HEIF 为 11 幅/秒。使用电子快门（静音模式
 3. 打开 `core.translation`，转换表所在页（先读、再写权限），读取三个 CH 扩展字（`0x0A02B71FD8`、`…FE8`、`…FF8`，各 8 字节：
    低位为 12 位 ms，高位为 14 位 ms）。每个字的 14 位部分必须为原厂值，12 位部分必须为原厂值或模块会写的值（66、62；测试版本留下的
    58–50），否则显示 "table foreign"，永不写表。
-4. 打开 `card.files`，应用最新的 `zfbsNNNN.sel`，建立页面。
+4. 打开 `card.files`，从 `core.memory` 分配一个 64 字节的路径缓冲区，声明相机自己的删除文件函数 `remove(path)`
+   （`0x402E6B78`，与 Fenestra 使用的 rename 相邻的带锁包装函数；它的第一个字和 `0x402E6BA0` 处的 `bl 0x408CD280` 属于预检），
+   读取 `zfbs.sel`，建立页面。保存时先 `remove`，再用 `card.files` 新建 `zfbs.sel`。旧版本的编号文件 `zfbsNNNN.sel`
+   用指数 + 二分查找找到；没有 `zfbs.sel` 时应用最新的一个并存为 `zfbs.sel`，然后删除全部编号文件。
 5. 空闲时每隔几次调用：读取两个释放模式字（`FX_MACHINE_READ`，在 `0x0A03CD9188` 和 `0x0A03CD9190` 各读 8 字节），读取
    `0x0600040A`，如果与想要的值（选项开且在 H+ 下为 `0`，否则为 `1`）不同，就调用 `prop_set` 并读回核对；然后读取三个表字，
    12 位部分与所选速度不同的就写入（向物理地址 `FX_MACHINE_WRITE`，再 `FX_MACHINE_CLEAN`）。只有状态行文字变化时才重绘。
 6. 收到 STOP 时：`prop_set(0x0600040A, 1)`，再写回原厂表字。
 
-资源：Fenestra 服务 `core.machine`、`core.translation`（可选：没有它 *H+ speed* 不可用）和 `card.files`（可选：没有它就不能记住所选项），
-两个原生函数绑定，无挂钩，无代码页，不分配内存，默认栈。
+资源：Fenestra 服务 `core.machine`、`core.translation`（可选：没有它 *H+ speed* 不可用）、`card.files`（可选：没有它就不能记住所选项）
+和 `core.memory`（一个 64 字节的路径缓冲区；没有它所选项只写入一次、不再更新），三个原生函数绑定，无挂钩，无代码页，默认栈。
