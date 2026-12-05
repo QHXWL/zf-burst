@@ -12,22 +12,28 @@ Nikon's Zf manual gives continuous H (extended), H+, as 14 fps for JPEG/HEIF and
 with the mechanical or electronic front-curtain shutter. With the electronic shutter (silent mode) it gives 15 fps for JPEG
 and 8.3 fps for NEF.
 
-## A dead end: the CH / CH* interval table
+## The CH / CH* interval table
 
-The firmware has a table of frame intervals in milliseconds in writable `.data` at `0x0A02B71FD0`: 3 rows (shutter type) ×
-{CH, CH extended} × {12-bit, 14-bit}, `u32`. The CH-extended entries are `{71, 89}`, `{71, 89}`, `{66, 120}`: 71 ms = 14 fps
-and 89 ms = 11.2 fps, exactly the JPEG and NEF rates.
+The firmware has a table of frame intervals in milliseconds in writable `.data` at `0x0A02B71FD0`: 3 rows (shutter: mechanical,
+electronic front-curtain, electronic) × {CH, CH extended} × {12-bit, 14-bit}, `u32`:
 
-It is read by `0x40F07EE0` / `0x40F07FE0` (column = the capture bit-depth flag, row = derived key `0x1FE6`). An early version
-of this module rewrote the 14-bit entries to 71 ms. In zf-qemu the table changed as intended, **but on a real camera NEF in H+
-stayed at 11 fps.** The table is not what limits the rate. Its readers only:
+| Row | CH 12-bit | CH 14-bit | CH ext. 12-bit | CH ext. 14-bit |
+|---|---|---|---|---|
+| mechanical | 128 | 144 | 71 | 89 |
+| EFCS | 106 | 121 | 71 | 89 |
+| electronic | 100 | 152 | 66 | 120 |
 
-- copy `1,000,000 / ms` into the shot record (capture set-up, `0x40F53D94` → `+0x390`, copied to `+0x1BB4` at `0x40F54114`),
-  next to other metadata;
-- feed status values (`0x40FA0A38` → `0x0A03CD91C4`…`0x0A03CD91CC`, then UI properties `0x17AB` / `0x17AF`).
+These are exactly the manual's rates (71 ms = 14 fps, 89 ms = 11.2 fps, …). It is read by `0x40F07EE0` / `0x40F07FE0` (column =
+the capture bit-depth flag, row = derived key `0x1FE6`); the capture set-up `0x40F53D80` stores `1,000,000 / ms` at `+0x390`.
 
-The limit is the 14-bit capture itself: with the bit depth set to 12 bit (below), NEF in H+ runs at 14 fps on a real camera
-with the stock table. The 14-bit sensor readout takes longer, and the camera's capture sequence waits for it.
+What changing it does, measured on a real camera (mechanical shutter, rate from the NEF sub-second capture times):
+
+- **14-bit:** setting the 14-bit CH-extended entry to 71 ms left NEF at 11 fps. The 14-bit readout (about 52 ms for a full
+  frame) plus the shutter cycle is longer than 71 ms, so the camera is readout-bound.
+- **12-bit:** with the bit depth at 12 bit (below), the 12-bit entry sets the pace: 71 ms → 14.0 fps, 66 ms → 15.0–15.2 fps,
+  62 ms → 16.0–16.1 fps. Entries of 58, 55, 52 and 50 ms all ran at the same limit, about 59 ms plus the exposure time
+  (16.4 fps at 1/500 s, 16.8 fps at 1/2000 s): the 12-bit readout (about 25 ms) plus the shutter's own cycle.
+- **Slow shutter speeds:** at 1/125 s every setting gave about 13 fps; the exposure adds to every frame.
 
 ## The bit-depth setting
 
@@ -74,12 +80,18 @@ second word.
    | `0x40FA30F0` | `0xb9400268` | `ldr w8,[x19]` |
 
    Any difference: status "Wrong firmware, inactive", nothing is declared, read or set.
-2. Declares `prop_get` / `prop_set` as native bindings (`zf.burst.dsget`, `zf.burst.dsset`), opens `card.files`, applies the
-   newest `zfbsNNNN.sel`, builds the page.
-3. While idle, every few calls: reads the two release-mode words (`FX_MACHINE_READ`, 8 bytes at `0x0A03CD9188` and
+2. Declares `prop_get` / `prop_set` as native bindings (`zf.burst.dsget`, `zf.burst.dsset`).
+3. Opens `core.translation`, translates the table page (read, then write access) and reads the three CH-extended words
+   (`0x0A02B71FD8`, `…FE8`, `…FF8`, 8 bytes each: 12-bit ms low, 14-bit ms high). Each must have the stock 14-bit half and a
+   12-bit half that is stock or a value the module writes (66, 62; 58–50 from test builds), otherwise "table foreign" and the
+   table is never written.
+4. Opens `card.files`, applies the newest `zfbsNNNN.sel`, builds the page.
+5. While idle, every few calls: reads the two release-mode words (`FX_MACHINE_READ`, 8 bytes at `0x0A03CD9188` and
    `0x0A03CD9190`), reads `0x0600040A`, and if it differs from the wanted value (`0` in H+ with the option on, else `1`) calls
-   `prop_set` and reads it back. The status row is redrawn only when something it shows changed.
-4. On STOP: `prop_set(0x0600040A, 1)`.
+   `prop_set` and reads it back; then reads the three table words and writes (`FX_MACHINE_WRITE` to the physical address, then
+   `FX_MACHINE_CLEAN`) each whose 12-bit half differs from the chosen speed. The status row is redrawn only when its text changed.
+6. On STOP: `prop_set(0x0600040A, 1)`, then the stock table words.
 
-Resources: Fenestra services `core.machine` and `card.files` (optional: without it the choice is not remembered), two native
-function bindings, no hooks, no code pages, no memory allocation, default stacks.
+Resources: Fenestra services `core.machine`, `core.translation` (optional: without it *H+ speed* is off) and `card.files`
+(optional: without it the choice is not remembered), two native function bindings, no hooks, no code pages, no memory
+allocation, default stacks.

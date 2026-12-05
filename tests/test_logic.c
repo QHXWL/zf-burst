@@ -56,19 +56,42 @@ int main(void) {
     on = 0u; parse("zf-burst h=7\n"); ok(on == 0u, "h=7 ignored");
     on = 1u; parse("xh=0\n"); ok(on == 1u, "h= must start a word");
 
+    /* H+ speed: table words */
+    stopping = 0u;
+    sp = 0u; ok(want_word(0) == w64(71u, 89u) && want_word(2) == w64(66u, 120u), "speed 14: stock words");
+    sp = 1u; ok(want_word(0) == w64(66u, 89u) && want_word(1) == w64(66u, 89u) && want_word(2) == w64(66u, 120u), "speed 15: 12-bit 66 ms");
+    sp = 2u; ok(want_word(0) == w64(62u, 89u) && want_word(1) == w64(62u, 89u) && want_word(2) == w64(62u, 120u), "speed 16: 12-bit 62 ms");
+    stopping = 1u; ok(want_word(0) == w64(71u, 89u), "stopping: stock words"); stopping = 0u;
+    ok(word_ok(0, w64(71u, 89u)) && word_ok(0, w64(66u, 89u)) && word_ok(0, w64(62u, 89u)), "accepted words");
+    ok(!word_ok(0, w64(71u, 71u)) && !word_ok(0, w64(49u, 89u)) && !word_ok(0, w64(60u, 89u)) && !word_ok(2, w64(66u, 89u)), "foreign words rejected");
+    on = 1u; sp = 0u; parse("zf-burst h=0 s=2\n"); ok(on == 0u && sp == 2u, "parse h=0 s=2");
+    parse("zf-burst h=1 s=7\n"); ok(on == 1u && sp == 2u, "s=7 ignored");
+    parse("zf-burst h=1 s=6\n"); ok(sp == 2u, "s=6 from a test build -> 16 fps");
+    parse("zf-burst h=1 s=1\n"); ok(sp == 1u, "parse s=1");
+    ok(NSPEED == 3u && k_speed_ms[1] == 66u && k_speed_ms[2] == 62u, "options 14 / 15 / 16 fps");
+    ok(word_ok(0, w64(50u, 89u)) && word_ok(2, w64(58u, 120u)), "test-build values accepted (then rewritten)");
+    sp = 2u; ok(want_word(1) == w64(62u, 89u), "16 fps replaces a left-over 50 ms"); sp = 0u;
+    { char t[24]; sp = 1u; on = 1u; sel_format(t, sizeof(t)); ok(strcmp(t, "zf-burst h=1 s=1\n") == 0, "sel format"); }
+    sp = 0u;
+
     char s[64];
     err = 0; rel_a = 1u; rel_b = 2u; bits = 0u; status_text(s, sizeof(s));
-    ok(strcmp(s, "H+, RAW 12-bit (1/2)") == 0, s);
+    ok(strcmp(s, "H+, 12-bit") == 0, s);
     rel_a = 1u; rel_b = 1u; bits = 1u; status_text(s, sizeof(s));
-    ok(strcmp(s, "not H+, RAW 14-bit (1/1)") == 0, s);
+    ok(strcmp(s, "not H+, 14-bit") == 0, s);
     bits = 0xffffffffu; status_text(s, sizeof(s));
-    ok(strcmp(s, "not H+, RAW -- (1/1)") == 0, s);
+    ok(strcmp(s, "not H+, --") == 0, s);
+    tab_ok = 1u; cur[0] = w64(62u, 89u); rel_b = 2u; bits = 0u; status_text(s, sizeof(s));
+    ok(strcmp(s, "H+, 12-bit, 62 ms") == 0, s);
+    tab_ok = 0u; tab_err = "x"; status_text(s, sizeof(s)); ok(strcmp(s, "H+, 12-bit, table --") == 0, s); tab_err = 0;
 
     static const char *texts[] = {
         "Burst speed", "RAW in H+ at 14 fps", "H+ RAW 12-bit", "12-bit RAW only in H+", "Off (14-bit, 11 fps)",
-        "On (12-bit, 14 fps)", "Now", "H+, RAW 12-bit (1/2)", "not H+, RAW 14-bit (1/1)", "not H+, RAW -- (1/1)",
+        "On (12-bit, 14 fps)", "Now", 
         "no DS get", "no DS set", "no core.machine", "Wrong firmware, inactive", "mode read failed", "DS set failed", "RawAdBits does not stick",
-        "4294967295/4294967295",
+        "4294967295/4294967295", "RAW in H+ at 14-16 fps", "H+ speed", "12-bit H+, above Nikon spec", "14 fps (stock)",
+        "15 fps (66 ms)", "16 fps (62 ms)", "RAW in H+ at 14-16 fps", "H+, 12-bit, 62 ms", "not H+, 14-bit, 71 ms", "not H+, 14-bit, table --",
+        "table foreign", "table write failed", "table clean failed", "table not writable", "table translate", "no core.translation",
     };
     for (unsigned i = 0u; i < sizeof(texts) / sizeof(texts[0]); ++i) ok(drawable(texts[i]), texts[i]);
 

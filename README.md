@@ -1,21 +1,37 @@
 <p align="right"><b>English</b> | <a href="README.zh-CN.md">简体中文</a></p>
 
-# zf-burst — RAW at 14 fps in continuous H (extended) on the Nikon Zf
+# zf-burst — RAW at 14, 15 or 16 fps in continuous H (extended) on the Nikon Zf
 
 A [Fenestra](https://github.com/WonderLantern/Fenestra) `.wlm` module for the **Nikon Zf, firmware C 3.01**
 (module file `zf-burst.wlm`, module id `zf-burst`).
 
 In continuous H (extended), shown as **H+** below, the Zf shoots JPEG and HEIF at 14 fps but NEF (RAW) and NEF + JPEG/HEIF at
-only 11 fps. With this module, H+ shoots NEF at the JPEG rate, **14 fps** with the mechanical or electronic front-curtain shutter.
+only 11 fps. With this module, H+ shoots NEF at the JPEG rate, **14 fps** with the mechanical or electronic front-curtain shutter,
+and optionally at **15 or 16 fps**.
 
 | Release mode | NEF (RAW), NEF + JPEG/HEIF, stock | with zf-burst |
 |---|---|---|
-| H+, mechanical or electronic front-curtain shutter | 11 fps, 14-bit NEF | **14 fps, 12-bit NEF** |
+| H+, mechanical or electronic front-curtain shutter | 11 fps, 14-bit NEF | **14 fps** (or **15 / 16 fps** with *H+ speed*), 12-bit NEF |
 | H+, electronic shutter (silent mode) | 8.3 fps, 14-bit NEF | 12-bit NEF; rate not measured (JPEG: 15 fps) |
 | every other release mode (S, CL, CH, C15, C30, self-timer) | as stock, 14-bit NEF | unchanged, 14-bit NEF |
 
-**The trade-off: NEF files taken in H+ are 12-bit instead of 14-bit**, with slightly less tonal depth in deep shadows. In
-other release modes NEF stays 14-bit.
+*H+ speed* also applies to JPEG / HEIF in H+.
+
+Measured on a Zf, mechanical shutter, 12-bit NEF, frame rate from the files' sub-second capture times:
+
+| *H+ speed* | 1/500 s | 1/2000 s |
+|---|---|---|
+| 14 fps (stock) | 13.8–14.0 fps | 14.2 fps |
+| 15 fps | 15.0–15.2 fps | — |
+| 16 fps | 16.1 fps | 16.0 fps |
+
+The camera does not go faster than about 16.4 fps (1/500 s) or 16.8 fps (1/2000 s): intervals shorter than 62 ms were tested and
+all ran at that limit, so they are not offered. Slow shutter speeds lower every rate, because the exposure adds to each frame
+(at 1/125 s every setting gave about 13 fps).
+
+**The trade-offs:** NEF files taken in H+ are 12-bit instead of 14-bit, with slightly less tonal depth in deep shadows (other
+release modes keep 14-bit NEF). 15 and 16 fps run the mechanical shutter faster than Nikon's rated 14 fps: more shutter wear,
+and frame integrity at those rates was only checked on a few bursts.
 
 > [!WARNING]
 > Firmware modules run with full privileges inside the camera firmware. A fault can freeze or
@@ -33,6 +49,10 @@ when Fenestra stops the module, it sets it back to 14-bit. It changes nothing el
 writes of its own. It reads and writes the setting through the firmware's own settings functions, the same ones
 Fenestra's photo-tools module uses.
 
+*H+ speed* (off by default): the firmware paces H+ from a small table of frame intervals, 71 ms (14 fps) for 12-bit. The module
+sets that entry to 66 ms (15 fps) or 62 ms (16 fps) while it runs and puts the stock value back when Fenestra stops it. The table
+is in RAM, so the camera starts stock without the module.
+
 Details and addresses: [docs/h-plus-raw.md](docs/h-plus-raw.md).
 
 ## Requirements
@@ -44,7 +64,12 @@ Details and addresses: [docs/h-plus-raw.md](docs/h-plus-raw.md).
 
 The module checks the firmware before it changes anything. It reads the three code locations it depends on (the settings
 get/set functions and the code that keeps the release mode) and only proceeds if each holds the expected C 3.01
-instructions. Otherwise its page shows "Wrong firmware, inactive" and the camera is left untouched.
+instructions. Otherwise its page shows "Wrong firmware, inactive" and the camera is left untouched. Before it writes the
+interval table it checks every word it would change: each must hold the stock value or one of the module's own values,
+otherwise the table is left alone.
+
+[zf-topscreen](https://github.com/QHXWL/zf-topscreen) v0.4.0 and later shows the rate zf-burst sets (`14`, `15`, `16`) in
+its *Burst speed* mode.
 
 ## Install
 
@@ -66,15 +91,18 @@ Page **Burst speed** in the Fenestra menu (menu text on the camera is in English
 
 - **H+ RAW 12-bit**: `On (12-bit, 14 fps)` (default) or `Off (14-bit, 11 fps)`. With `Off` the module keeps NEF at 14-bit in
   every release mode.
-- **Now**: whether H+ is selected and the NEF bit depth the camera will use, for example `H+, RAW 12-bit (1/2)` or
-  `not H+, RAW 14-bit (1/0)`. The numbers in brackets are the firmware's release-mode values (`1/2` = H+). An error text
-  appears here if something is missing (for example "Wrong firmware, inactive").
+- **H+ speed**: `14 fps (stock)` (default), `15 fps (66 ms)` or `16 fps (62 ms)`, the 12-bit H+ frame interval for the
+  mechanical, electronic front-curtain and electronic shutter. The 14-bit interval (11 fps) is not changed.
+- **Now**: whether H+ is selected, the NEF bit depth the camera will use and the 12-bit H+ interval, for example
+  `H+, 12-bit, 62 ms` or `not H+, 14-bit, 71 ms`. An error text appears here if something is missing (for example
+  "Wrong firmware, inactive"); `table --` means the interval table could not be checked, so *H+ speed* is greyed out.
 
 The module keeps checking the release mode while Fenestra runs and changes the bit depth after you switch into or out of H+.
 Before a burst, the **Now** row tells you which bit depth the camera will use.
 
 The choice is remembered across power-off. Each change creates a small file `FENESTRA/zfbsNNNN.sel` (for example
-`zfbs0003.sel`, text `zf-burst h=1`; 1 = on, 0 = off); at start the newest one is applied. Fenestra's card access can only
+`zfbs0003.sel`, text `zf-burst h=1 s=2`; `h` 1 = 12-bit on, 0 = off; `s` 0 / 1 / 2 = 14 / 15 / 16 fps); at start the newest
+one is applied. Fenestra's card access can only
 create files, so older ones stay; you may delete them on a computer (keep the newest).
 
 **Power-off while in H+:** the bit depth is a camera setting, and the camera may store it when it is switched off. If the
@@ -94,8 +122,9 @@ python3 host/build_sdk_module.py modules/zf-burst/module.c \
     --id zf-burst --target zf-c301 --optimize s --output-dir build/zf-burst
 ```
 
-The decision logic (which release-mode values count as H+, the bit depth asked for, the save file, the status text, and that
-every text is drawable in all camera languages) has a host unit test that needs no camera or emulator:
+The decision logic (which release-mode values count as H+, the bit depth asked for, the interval words written and accepted,
+the save file, the status text, and that every text is drawable in all camera languages) has a host unit test that needs no
+camera or emulator:
 
 ```sh
 cc -std=c11 -w -I src -I /path/to/Fenestra/include -o test_logic tests/test_logic.c && ./test_logic
@@ -107,13 +136,14 @@ cc -std=c11 -w -I src -I /path/to/Fenestra/include -o test_logic tests/test_logi
 |---|---|
 | Preflight words match the C 3.01 firmware (stock EG and two Fenestra link81 cores) | passed |
 | `.wlm` package validation for `zf-c301`; the release `.wlm` is reproduced byte-for-byte by Fenestra's `build_sdk_module.py` | passed |
-| Host unit test `tests/test_logic.c`: H+ detection, bit depth for H+ / CH / CL / S / C15 / C30 / unread values, option on / off, stopping; save file name and parser; status text; all texts drawable in every UI language and at most 27 characters | passed |
+| Host unit test `tests/test_logic.c`: H+ detection; bit depth for H+ / CH / CL / S / C15 / C30 / unread values, option on / off, stopping; interval words for 14 / 15 / 16 fps, accepted and foreign words; save file name, parser and format; status text; all texts drawable in every UI language and at most 27 characters | passed |
 | zf-qemu on the link81 Fenestra firmware, H+ selected: after Fenestra activation the capture's bit-depth flag (`0x0A03CD91A8`) changed from 1 (14-bit) to 0 (12-bit) and stayed 0; without the module it stayed 1 | passed |
 | zf-qemu, wrong firmware (one preflight value changed in a test build): the module stays inactive and the bit-depth flag stays 1 | passed |
-| Nikon Zf C 3.01 with Fenestra (real camera): NEF in H+ at 14 fps, with a pre-release build of the same logic (without the preflight and the font fix) | passed |
+| zf-qemu, saved choice 16 fps: the three 12-bit H+ interval words became 62 ms, the 14-bit words stayed 89 / 89 / 120 ms, bit-depth flag 0 | passed |
+| Nikon Zf C 3.01 with Fenestra (real camera), mechanical shutter: NEF in H+ at 13.8–14.0 / 15.0–15.2 / 16.1 fps (1/500 s) for 14 / 15 / 16 fps, and 14.2 / 16.0 fps (1/2000 s) for 14 / 16 fps; intervals of 58–50 ms all stopped at 16.4 fps (1/500 s) and 16.8 fps (1/2000 s) | passed |
 
-Not measured: the H+ rate with the electronic shutter, and how long a 14 fps NEF burst lasts before the buffer fills (this
-depends on the card).
+Not measured: the H+ rate with the electronic shutter, the 15 / 16 fps rates with the electronic front-curtain shutter, and how
+long a burst lasts before the buffer fills (this depends on the card).
 
 ## Disclaimer
 
