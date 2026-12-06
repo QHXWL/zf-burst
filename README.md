@@ -1,30 +1,64 @@
 <p align="right"><b>English</b> | <a href="README.zh-CN.md">简体中文</a></p>
 
-# zf-burst — H+ 14–16 fps RAW and C15/C30 RAW + Pre-capture on the Nikon Zf
+# zf-burst — 14–16 fps H+ RAW and C15/C20/C25/C30 RAW + Pre-Capture on the Nikon Zf
 
 A [Fenestra](https://github.com/WonderLantern/Fenestra) `.wlm` module for the **Nikon Zf, firmware C 3.01**
 (module file `zf-burst.wlm`, module id `zf-burst`).
 
-`zf-burst` v0.4 provides two independent capabilities on the Nikon Zf:
+`zf-burst` unlocks two high-speed RAW shooting systems on the Nikon Zf without affecting any other release mode:
 
-1. **H+ (continuous H extended):** shoots NEF (RAW) and NEF + JPEG/HEIF at the JPEG rate, **14 fps** with the mechanical or
-   electronic front-curtain shutter, and optionally at **15 or 16 fps**.
-2. **C15 / C30 high-speed frame capture (HSFC, off by default):** unlocks **NEF (RAW)** and **NEF + JPEG** (L size, camera
-   grade and `★`) in C15 and C30 — both with **Pre-release capture (0.1–1.0 s in 0.1 s steps)** and with pre-capture off —
-   supports **FX and DX**, all four **two-card roles** (Overflow, Backup, RAW primary + JPEG secondary, JPEG + JPEG),
-   selectable **TicoRAW compression (2.0–7.0 bpp or follow camera)**, and **15 / 20 / 25 / 30 fps** pacing with live
-   **C20 / C25** labels and icons.
-
-| Release mode | Stock Nikon Zf | with `zf-burst` |
+| Release mode | Stock Nikon Zf | With `zf-burst` |
 |---|---|---|
-| **H+**, mechanical / EFCS | 11 fps, 14-bit NEF | **14 fps** (or **15 / 16 fps** with *H+ speed*), 12-bit NEF |
-| **H+**, electronic shutter (silent) | 8.3 fps, 14-bit NEF | 12-bit NEF; rate not measured (JPEG: 15 fps) |
-| **C15 / C30** (*C15 + C30 mod* on) | 15 / 30 fps, JPEG/HEIF only, d3 `0.3 / 0.5 / 1.0 s` | **15 / 20 / 25 / 30 fps**, **RAW / RAW+JPEG / JPEG**, **0.1–1.0 s** pre-capture (or **Off**), FX + DX, 2-card roles |
-| Every other release mode (S, CL, CH, self-timer) | as stock, 14-bit NEF | unchanged, 14-bit NEF |
+| **C15 / C30** (*C15 + C30 mod* on) | 15 / 30 fps, **JPEG / HEIF only**, d3 `0.3 / 0.5 / 1.0 s` | **15 / 20 / 25 / 30 fps** (`C20` / `C25` icons), **NEF (RAW) / NEF + Fine★ JPEG / JPEG**, **0.1–1.0 s** pre-capture (or **Off**), FX + DX, all 4 two-card roles, up to **225-frame** RAW buffer |
+| **H+** (mechanical / EFCS) | 11 fps, 14-bit NEF | **14 fps** (or **15 / 16 fps** with *H+ speed*), 12-bit NEF |
+| **H+** (electronic / silent) | 8.3 fps, 14-bit NEF | 12-bit NEF; rate not measured (JPEG: 15 fps) |
+| **S, CL, CH, Self-timer** | Stock, 14-bit NEF | **Unchanged**, 14-bit NEF |
 
-*H+ speed* also applies to JPEG / HEIF in H+.
+> [!WARNING]
+> Firmware modules run with full privileges inside the camera firmware. A fault can freeze or
+> crash the camera, corrupt a memory card, or require removing the battery. You use it at your
+> own risk; see [Disclaimer](#disclaimer).
 
-Measured on a Zf (H+, mechanical shutter, 12-bit NEF, frame rate from the files' sub-second capture times):
+---
+
+## Features
+
+### 1. C15 / C30 RAW, RAW + Fine★ JPEG & Pre-Capture (*C15 + C30 mod*, off by default)
+
+Enable **C15 + C30 mod → `On (RAW, speed, precap)`** to unlock native-compatible `.NEF` capture directly in Nikon's high-speed electronic burst modes:
+
+- **True `.NEF` (RAW) and `RAW + JPEG` at up to 30 fps:** follows the camera's own *Image quality* setting (RAW only, RAW + JPEG, or JPEG only) and companion JPEG grade (Fine / Normal / Basic and `★`, L size). Main JPEG, VGA (`640×424`), and FHD (`1620×1080`) buffers are sized ahead of encoding so Fine★ JPEGs write cleanly with zero overflow.
+- **Custom speeds (`15 / 20 / 25 / 30 fps`) with live `C20` / `C25` UI:** remap the C15 slot to **15, 20, or 25 fps** and the C30 slot to **30, 25, or 20 fps**, complete with `C20` / `C25` labels and custom icons in Live View, EVF, i-menu, and release-mode dial.
+- **Fine-grained Pre-Release Capture (`0.1–1.0 s` or `Off`):** choose stock `d3`, turn pre-capture **Off (`0 s`)** for straight full-press RAW bursts without waiting on a half-press ring, or set **On** in **0.1 s steps** from `0.1 s` to `1.0 s` — plus matching **Post-release** limits (`Camera d3`, `Max`, `1 s`, `2 s`, `3 s`) scaled automatically to the active frame rate.
+- **All 4 two-card roles supported:**
+
+  | Camera two-card role | RAW + JPEG | RAW only |
+  |---|---|---|
+  | **Overflow** (1 active card) | `.NEF` + `.JPG` on primary | `.NEF` on primary |
+  | **Backup** | `.NEF` + `.JPG` on both cards | `.NEF` on both cards |
+  | **RAW primary + JPEG secondary** | `.NEF` on Card 1, `.JPG` on Card 2 | `.NEF` on Card 1, Card 2 skipped |
+  | **JPEG primary + JPEG secondary** | `.NEF` + `.JPG` on Card 1, `.JPG` on Card 2 | `.NEF` on Card 1, Card 2 skipped |
+
+- **Selectable TicoRAW compression & deep buffer:** choose `Follow camera` or lock any of six fixed TicoRAW bitrates:
+
+  | *RAW compression* | Effective bitrate | Approx. NEF size (FX) | Pool `0x3E` ring capacity |
+  |---|---|---|---|
+  | `Follow camera` (default) | HE → 3.0 bpp; HE★ / Lossless → 5.0 bpp | ~9.4 MB / ~15.4 MB | 225 / 112 frames |
+  | `2.0 bpp` | 2.0 bpp | ~6.4 MB | 225 frames |
+  | `HE 3.0 bpp` | 3.0 bpp (Nikon HE) | ~9.4 MB | 225 frames |
+  | `4.0 bpp` | 4.0 bpp | ~12.4 MB | 150 frames |
+  | `HE* 5.0 bpp` | 5.0 bpp (Nikon HE★) | ~15.4 MB | 112 frames |
+  | `6.0 bpp` | 6.0 bpp | ~18.4 MB | 112 frames |
+  | `7.0 bpp` | 7.0 bpp | ~21.4 MB | 90 frames |
+
+- **FX & DX support, smooth `rXX` buffer readout, and live diagnostics:** supports FX (`6048×4032`) and DX (`3984×2656`), smooths the EVF/LCD `rXX` buffer counter while armed, reports live NEF/error counters on the Fenestra `Now` status row, and restores every firmware hook and `d3` setting cleanly when switched back to `Off (stock)`.
+
+### 2. H+ 12-Bit RAW at 14 / 15 / 16 fps (on by default)
+
+- **14 fps NEF with mechanical / EFCS shutter:** switches the Zf's hidden `RawAdBits` setting (`0x0600040A`) to 12-bit only while H+ is selected (restoring 14-bit everywhere else), unlocking the full JPEG burst rate for RAW and RAW + JPEG/HEIF.
+- **Optional 15 fps (`66 ms`) and 16 fps (`62 ms`) *H+ speed*:** also applies to JPEG / HEIF in H+.
+
+Measured on a real Nikon Zf (H+, mechanical shutter, 12-bit NEF, from sub-second EXIF capture times):
 
 | *H+ speed* | 1/500 s | 1/2000 s |
 |---|---|---|
@@ -32,44 +66,21 @@ Measured on a Zf (H+, mechanical shutter, 12-bit NEF, frame rate from the files'
 | 15 fps | 15.0–15.2 fps | — |
 | 16 fps | 16.1 fps | 16.0 fps |
 
-The camera does not go faster than about 16.4 fps (1/500 s) or 16.8 fps (1/2000 s) in H+: intervals shorter than 62 ms were
-tested and all ran at that limit, so they are not offered. Slow shutter speeds lower every rate because exposure adds to each
-frame (at 1/125 s every H+ setting gave about 13 fps).
+The camera tops out around 16.4 fps (1/500 s) / 16.8 fps (1/2000 s) in H+, so intervals shorter than 62 ms are not offered. Slower shutter speeds reduce every rate because exposure adds to each frame (e.g. ~13 fps at 1/125 s).
 
 ### Trade-offs & limits
 
-- **H+ 12-bit & overclock:** NEF files taken in H+ are 12-bit instead of 14-bit, with slightly less tonal depth in deep shadows
-  (other release modes keep 14-bit NEF). 15 and 16 fps run the mechanical shutter faster than Nikon's rated 14 fps (more shutter
-  wear).
-- **C15/C30 12-bit readout in 14-bit TicoRAW NEF:** the Zf's high-speed sensor lane reads out at 12-bit (`6064×4040`) and feeds
-  Nikon's TicoRAW encoder. Output NEFs are written in Nikon's 14-bit TicoRAW container (`BitsPerSample = 14`, black level
-  `1008`, `Compression = 34713`) so exposure and rendering match native Zf TicoRAW NEFs.
-- **TicoRAW compression:** true Lossless RAW is not physically supported on the high-speed lane. In *Follow camera* mode,
-  camera *Lossless* maps to **HE★ (5.0 bpp)**; *HE* (3.0 bpp, 225 ring frames) and *HE★* (5.0 bpp, 112 frames) follow the
-  camera directly, and the module also offers **2.0, 4.0, 6.0 (112 frames), and 7.0 bpp (90 frames)** overrides.
-- **JPEG size, image area, and HLG in C15/C30:** companion JPEG size is fixed at **L** (grade Fine/Normal/Basic and `★` follow
-  the camera). **FX** (`6048×4032`) and **DX** (`3984×2656`) are supported; **16:9** and **1:1** remain unavailable in C15/C30.
-  In **HLG** tone mode (`Still tone mode = HLG`), the RAW path is refused and stock `.HIF` is written.
+- **H+ 12-bit & mechanical overclock:** H+ NEFs are 12-bit instead of 14-bit (slightly less deep-shadow latitude; all other modes stay 14-bit). Running 15 or 16 fps drives the mechanical shutter faster than Nikon's rated 14 fps (more shutter wear).
+- **C15/C30 12-bit readout in a 14-bit TicoRAW NEF:** the Zf's high-speed sensor lane reads out at 12-bit (`6064×4040`) into Nikon's TicoRAW encoder. Output `.NEF`s use Nikon's 14-bit TicoRAW container (`BitsPerSample = 14`, black level `1008`, `Compression = 34713`) so exposure and colour rendering match native Zf TicoRAW `.NEF`s.
+- **No physical Lossless RAW on the HSFC lane:** in *Follow camera* mode, camera *Lossless* maps to **HE★ (5.0 bpp)**.
+- **JPEG size, image area, and HLG in C15/C30:** companion JPEG size is fixed at **L**; **16:9** and **1:1** remain unavailable in C15/C30; in **HLG** tone mode (`Still tone mode = HLG`), the RAW path is skipped and stock `.HIF` is written.
 
-> [!WARNING]
-> Firmware modules run with full privileges inside the camera firmware. A fault can freeze or
-> crash the camera, corrupt a memory card, or require removing the battery. You use it at your
-> own risk; see [Disclaimer](#disclaimer).
+---
 
 ## How it works
 
-- **H+ (`docs/h-plus-raw.md`):** watches the release mode and sets the hidden `RawAdBits` setting (`0x0600040A`) to 12-bit only
-  while H+ is selected (and back to 14-bit everywhere else — never 0 in C15/C30). *H+ speed* updates the 12-bit CH-extended
-  interval words in RAM (`0x0A02B71FD0`) to 66 ms (15 fps) or 62 ms (16 fps).
-- **C15 / C30 (`docs/hsfc-precapture.md`):** stock C15/C30 already encodes every frame into DRAM Pool `0x3E` as TicoRAW before
-  generating the JPEG. When *C15 + C30 mod* is enabled, `zf-burst` installs its EL1 payload into two 12 KiB DRAM caves
-  (`0x4126D000` and `0x41274000`, state block in `core.memory`), retains the encoded TicoRAW slot across JPEG encode, wraps it
-  with a native-compatible NEF header and 640×424 preview, registers it through the camera's own DCF API on one or two cards,
-  and optionally adjusts sensor pacing (`15 / 20 / 25 / 30 fps`), pre-/post-release counts, and `C20` / `C25` labels and icons.
-  Selecting **`Off (stock)`** disarms immediately, waits for two quiet polls (≥ 200 ms apart) on the 9-point HSFC busy guard,
-  and restores every `.text` word, `.data` pointer, `.data` word, and `d3` setting back to stock.
-
-Details and addresses: [docs/h-plus-raw.md](docs/h-plus-raw.md) and [docs/hsfc-precapture.md](docs/hsfc-precapture.md).
+- **H+ ([docs/h-plus-raw.md](docs/h-plus-raw.md)):** watches the release mode, flips `RawAdBits` (`0x0600040A`) to 12-bit only in H+ (and back to 14-bit everywhere else — never 0 in C15/C30), and patches the 12-bit CH-extended interval words in RAM (`0x0A02B71FD0`) to 66 ms (15 fps) or 62 ms (16 fps).
+- **C15 / C30 ([docs/hsfc-precapture.md](docs/hsfc-precapture.md)):** stock C15/C30 already encodes every frame into DRAM Pool `0x3E` as TicoRAW before JPEG generation. When *C15 + C30 mod* is enabled, `zf-burst` stages its EL1 payload into two 12 KiB DRAM caves (`0x4126D000` and `0x41274000`, state block in `core.memory`), applies JPEG grade/★ before `Y_ALLOC`, holds the TicoRAW slot until write time, assembles a zero-copy native-compatible `.NEF` with standalone `640×424` `PreviewIFD` via the camera's own DCF API on one or two cards, and applies the selected fps, pre-/post-capture counts, `C20` / `C25` icons, and unrounded `rXX` publish. Selecting **`Off (stock)`** disarms immediately, waits for two quiet polls (≥ 200 ms apart) on the 9-point HSFC busy guard, and restores every `.text` word, `.data` pointer, `.data` word, and `d3` setting back to stock.
 
 ## Requirements
 
@@ -78,13 +89,9 @@ Details and addresses: [docs/h-plus-raw.md](docs/h-plus-raw.md) and [docs/hsfc-p
   `v0.1.0-2-g67ca45f` (commit [`67ca45f`](https://github.com/WonderLantern/Fenestra/commit/67ca45f4a6d49a095ddf7ddb1dccd5954a56c780)), target `zf-c301`.
 - An exFAT memory card with the `FENESTRA` folder Fenestra uses.
 
-Before changing anything, the module verifies all firmware preflight words (8 core words, the H+ interval table, and — for
-HSFC — Cave A/B translations and all 18 `.text` hook words, 17 `.data` pointers, and 6 `.data` words). Any mismatch leaves the
-affected subsystem inactive and untouched.
+Before modifying anything, the module verifies every firmware preflight word (8 core words, the H+ interval table, and — for HSFC — Cave A/B translations and all 18 `.text` hook words, 17 `.data` pointers, and 6 `.data` words). Any mismatch leaves the affected subsystem inactive and untouched.
 
-**Coexistence:** Caves A (`0x4126D000`) and B (`0x41274000`) use unused, zero-filled pages of DRAM-backed code and are disjoint
-from [zf-topscreen](https://github.com/QHXWL/zf-topscreen) (`0x4127E000`). `zf-topscreen` v0.4.0+ shows the H+ rate `zf-burst`
-sets (`14`, `15`, `16`) in its *Burst speed* mode.
+**Coexistence:** Caves A (`0x4126D000`) and B (`0x41274000`) use unused, zero-filled DRAM code pages and are disjoint from [zf-topscreen](https://github.com/QHXWL/zf-topscreen) (`0x4127E000`). `zf-topscreen` v0.4.0+ shows `zf-burst`'s H+ rate (`14`, `15`, `16`) in *Burst speed* mode, and `zf-topscreen` v0.5.1+ flashes `99` on the top LCD while the HSFC buffer exceeds 99 frames.
 
 ## Install
 
@@ -96,46 +103,36 @@ sets (`14`, `15`, `16`) in its *Burst speed* mode.
    COPYFILE_DISABLE=1 cp -X zf-burst.wlm "/Volumes/<card>/FENESTRA/"
    find "/Volumes/<card>/FENESTRA" -name '._*' -delete
    ```
-3. Start Fenestra on the camera as usual. H+ 12-bit RAW is enabled by default; C15/C30 mod starts **Off (stock)** until you
-   enable it in the menu.
+3. Start Fenestra on the camera as usual. H+ 12-bit RAW is enabled by default; *C15 + C30 mod* starts **Off (stock)** until you enable it in the menu.
 
-To disable the module completely, first switch *C15 + C30 mod* to `Off (stock)`, then rename the file to
-`zf-burst.wlm.disabled` or use Fenestra's module manager.
+To disable the module completely, first switch *C15 + C30 mod* to `Off (stock)`, then rename the file to `zf-burst.wlm.disabled` or use Fenestra's module manager.
 
 ## Menu
 
-Page **Burst + Pre-capture** in the Fenestra menu (menu text on the camera is in English):
+Page **Burst + Pre-capture** in the Fenestra menu (camera menu text is in English):
 
-- **H+ RAW 12-bit**: `On (12-bit, 14 fps)` (default) or `Off (14-bit, 11 fps)`.
-- **H+ speed**: `14 fps (stock)` (default), `15 fps (66 ms)`, or `16 fps (62 ms)` for 12-bit H+.
-- **C15 + C30 mod**: `Off (stock)` (default) or `On (RAW, speed, precap)` — enables RAW / RAW+JPEG (following the camera's
-  *Image quality* setting), C20/C25 pacing, and custom pre-/post-capture together. Selecting `Off (stock)` cleanly disarms and
-  restores all firmware hooks and `d3` settings.
-- **C15 speed**: `15 fps (stock)` (default), `20 fps (C20)`, or `25 fps (C25)`.
-- **C30 speed**: `30 fps (stock)` (default), `25 fps (C25)`, or `20 fps (C20)`.
-- **RAW compression**: `Follow camera` (default; maps HE → 3.0 bpp, HE★ & Lossless → 5.0 bpp), or fixed `2.0 bpp`, `HE 3.0 bpp`,
-  `4.0 bpp`, `HE* 5.0 bpp`, `6.0 bpp`, `7.0 bpp`. When overridden, Photo Shooting → *RAW recording* is greyed out in C15/C30.
-- **Pre-capture**: `Stock (d3)` (default), `Off (0 s)` (full-press RAW bursts without pre-release buffering), or
-  `On (0.1-1.0 s)`. When not `Stock (d3)`, Custom Setting `d3` is greyed out and the Live View/EVF badge is kept in sync.
-- **Pre-cap -0.1 s** / **Pre-cap +0.1 s**: adjusts the pre-capture window from `0.1 s` to `1.0 s` and shows the active frame
-  counts for the C15 and C30 slots (e.g. `0.5 s (10f / 15f)`).
-- **Post-release**: `Camera d3` (default), `Max`, `1 s`, `2 s`, or `3 s` (controls `d3` post-release burst while `d3` is greyed
-  out, scaled to the active fps).
-- **Now**: live status line showing the active mode, bit depth/interval (in H+), active C15/C30 mode/frames (`C20 RAW 10f live`),
-  or active guard notices (`HLG: RAW off, HEIF only`, `16:9/1:1 off in C15/C30`, `C15/C30: JPG/HEIF is L`).
+| Item | Options & behaviour |
+|---|---|
+| **H+ RAW 12-bit** | `On (12-bit, 14 fps)` (default) or `Off (14-bit, 11 fps)` |
+| **H+ speed** | `14 fps (stock)` (default), `15 fps (66 ms)`, or `16 fps (62 ms)` for 12-bit H+ |
+| **C15 + C30 mod** | `Off (stock)` (default) or `On (RAW, speed, precap)` — enables RAW/RAW+JPEG, C20/C25 pacing, and custom pre-/post-capture together; `Off (stock)` cleanly disarms and restores all hooks and `d3` |
+| **C15 speed** | `15 fps (stock)` (default), `20 fps (C20)`, or `25 fps (C25)` |
+| **C30 speed** | `30 fps (stock)` (default), `25 fps (C25)`, or `20 fps (C20)` |
+| **RAW compression** | `Follow camera` (default) or fixed `2.0 bpp`, `HE 3.0 bpp`, `4.0 bpp`, `HE* 5.0 bpp`, `6.0 bpp`, `7.0 bpp` (greys out *RAW recording* in C15/C30 when overridden) |
+| **Pre-capture** | `Stock (d3)` (default), `Off (0 s)`, or `On (0.1-1.0 s)` (greys out `d3` and syncs the Live View/EVF badge when not `Stock`) |
+| **Pre-cap -0.1 s / +0.1 s** | Steps the pre-capture window between `0.1 s` and `1.0 s` and shows live frame counts for both slots (e.g. `0.5 s (10f / 15f)`) |
+| **Post-release** | `Camera d3` (default), `Max`, `1 s`, `2 s`, or `3 s` (scaled to active fps while `d3` is greyed out) |
+| **Now** | Live status: active mode, H+ bit depth/interval, live NEF/error counts (`Live: 42 NEF, 0 err`), or active guard notices (`HLG: RAW off, HEIF only`, `16:9/1:1 off in C15/C30`, `C15/C30: JPG/HEIF is L`) |
 
-Settings are saved across power-off in one small file, `FENESTRA/zfbs.sel`, backward-compatible with v0.1–v0.3:
+Settings persist across power-off in one small file, `FENESTRA/zfbs.sel`, backward-compatible with v0.1–v0.3:
 
 ```text
 zf-burst h=1 s=0 m=0 c=0 k=0 b=0 p=0 t=5 r=0 d=9 o=9
 ```
 
-(`h` H+ 12-bit, `s` H+ speed, `m` C15+C30 mod, `c` C15 speed, `k` C30 speed, `b` RAW compression, `p` pre-capture mode,
-`t` tenths 1..10, `r` post-release, `d`/`o` saved stock `d3` pre-/post-release values `0..3` or `9` unset). Legacy
-`zfbsNNNN.sel` files from v0.1–v0.2 are automatically migrated and removed.
+(`h` H+ 12-bit, `s` H+ speed, `m` C15+C30 mod, `c` C15 speed, `k` C30 speed, `b` RAW compression, `p` pre-capture mode, `t` tenths 1..10, `r` post-release, `d`/`o` saved stock `d3` pre-/post-release values `0..3` or `9` unset). Legacy `zfbsNNNN.sel` files from v0.1–v0.2 are automatically migrated and removed.
 
-**Power-off while in H+:** the bit depth is a camera setting, and the camera may store it when switched off. Switch away from H+
-before powering off or disabling the module so stock boots remain 14-bit.
+**Power-off while in H+:** the bit depth is a camera setting, and the camera may store it when switched off. Switch away from H+ before powering off or disabling the module so stock boots remain 14-bit.
 
 ## Build & test
 
