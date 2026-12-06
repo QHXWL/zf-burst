@@ -147,6 +147,8 @@ static void sim_reset_module_globals(void) {
     orig_d3 = 9u; orig_post = 9u;
     rel_a = 0xffffffffu; rel_b = 0xffffffffu; bits = 0xffffffffu; set_count = 0u;
     info_rd[0] = 3u; info_rd[1] = 0u; info_rd[2] = 0u; info_rd[3] = 0u;
+    stat_nef = stat_fail = shown_nef = shown_fail = 0u;
+    stat_err = shown_err = 0;
     memset(cur, 0, sizeof(cur));
     tab_ok = row = pre_ok = hsfc_ok = caves_ready = reuse_state = have_main = leg_n = 0u;
     err = tab_err = hsfc_err = 0;
@@ -521,6 +523,51 @@ int main(void) {
             }
         }
         ok(all_draw, "all dynamic precap/post/status combinations <=27 chars & CJK-safe");
+
+        /* Counter status formatting (<= 27 chars, CJK-safe) */
+        format_counter_status(s, sizeof(s), 42u, 0u, 0);
+        ok(strcmp(s, "Live: 42 NEF, 0 err") == 0 && drawable(s), "counter status: Live: 42 NEF, 0 err");
+        format_counter_status(s, sizeof(s), 0u, 12u, -24);
+        ok(strcmp(s, "Err -24: 0 NEF, 12 fail") == 0 && drawable(s), "counter status: Err -24: 0 NEF, 12 fail");
+        format_counter_status(s, sizeof(s), 9999999u, 0u, 0);
+        ok(drawable(s), "counter status: huge n_nef clamped & CJK-safe");
+        format_counter_status(s, sizeof(s), 99999u, 99999u, -2147483647 - 1);
+        ok(drawable(s), "counter status: INT32_MIN & huge fail clamped <= 27 & CJK-safe");
+        format_counter_status(s, sizeof(s), 123u, 45u, 0x04350080);
+        ok(drawable(s), "counter status: positive 32-bit err clamped <= 27 & CJK-safe");
+    }
+
+    /* 5b. two_lists & Role 0..3 per-card dispatch (RAW+JPEG and RAW-only) */
+    {
+        const uint32_t jid_s0 = (0u << 29) | 0x100u; /* slot 0, type 0 (JPEG) */
+        const uint32_t jid_s1 = (1u << 29) | 0x100u; /* slot 1, type 0 (JPEG) */
+        ok(zfb_two_lists_vals(1u, 0u, 2u, 1u, 1u, 0u, jid_s0, jid_s1) == 1, "two_lists: role=1 pri=0 valid");
+        ok(zfb_two_lists_vals(2u, 1u, 2u, 1u, 1u, 0u, jid_s1, jid_s0) == 1, "two_lists: role=2 pri=1 valid");
+        ok(zfb_two_lists_vals(3u, 0u, 2u, 1u, 1u, 0u, jid_s0, jid_s1) == 1, "two_lists: role=3 pri=0 valid");
+        ok(zfb_two_lists_vals(0u, 0u, 2u, 1u, 1u, 0u, jid_s0, jid_s1) == 0, "two_lists: role=0 (Overflow) -> single");
+        ok(zfb_two_lists_vals(2u, 0u, 1u, 1u, 1u, 0u, jid_s0, jid_s1) == 0, "two_lists: n_list!=2 -> single");
+        ok(zfb_two_lists_vals(2u, 0u, 2u, 1u, 1u, 1u, jid_s0, jid_s1) == 0, "two_lists: sink1!=0 -> single");
+        ok(zfb_two_lists_vals(2u, 0u, 2u, 1u, 1u, 0u, jid_s0 | 2u, jid_s1) == 0, "two_lists: non-JPEG id0 -> single");
+        ok(zfb_two_lists_vals(2u, 0u, 2u, 1u, 1u, 0u, jid_s1, jid_s0) == 0, "two_lists: swapped slot order -> single");
+        ok(zfb_two_lists_vals(2u, 2u, 2u, 1u, 1u, 0u, jid_s0, jid_s1) == 0, "two_lists: invalid pri=2 -> single");
+
+        /* RAW+JPEG (qual=0) across Roles 0..3 */
+        ok(zfb_card_action(0u, 0u, 0, 0) == ZFB_ACT_BOTH,     "RAW+JPG Role 0 (Overflow, 1 card) -> BOTH");
+        ok(zfb_card_action(0u, 1u, 1, 0) == ZFB_ACT_BOTH,     "RAW+JPG Role 1 (Backup) pri -> BOTH");
+        ok(zfb_card_action(0u, 1u, 1, 1) == ZFB_ACT_BOTH,     "RAW+JPG Role 1 (Backup) sec -> BOTH");
+        ok(zfb_card_action(0u, 2u, 1, 0) == ZFB_ACT_NEF_ONLY, "RAW+JPG Role 2 (RAW pri + JPG sec) pri -> NEF_ONLY");
+        ok(zfb_card_action(0u, 2u, 1, 1) == ZFB_ACT_JPG_ONLY, "RAW+JPG Role 2 (RAW pri + JPG sec) sec -> JPG_ONLY");
+        ok(zfb_card_action(0u, 3u, 1, 0) == ZFB_ACT_BOTH,     "RAW+JPG Role 3 (JPG+JPG) pri -> BOTH");
+        ok(zfb_card_action(0u, 3u, 1, 1) == ZFB_ACT_JPG_ONLY, "RAW+JPG Role 3 (JPG+JPG) sec -> JPG_ONLY");
+
+        /* RAW-only (qual=1) across Roles 0..3 */
+        ok(zfb_card_action(1u, 0u, 0, 0) == ZFB_ACT_NEF_ONLY,    "RAW-only Role 0 (Overflow) -> NEF_ONLY");
+        ok(zfb_card_action(1u, 1u, 1, 0) == ZFB_ACT_NEF_ONLY,    "RAW-only Role 1 (Backup) pri -> NEF_ONLY");
+        ok(zfb_card_action(1u, 1u, 1, 1) == ZFB_ACT_NEF_ONLY,    "RAW-only Role 1 (Backup) sec -> NEF_ONLY");
+        ok(zfb_card_action(1u, 2u, 1, 0) == ZFB_ACT_NEF_ONLY,    "RAW-only Role 2 pri -> NEF_ONLY");
+        ok(zfb_card_action(1u, 2u, 1, 1) == ZFB_ACT_CANCEL_ONLY, "RAW-only Role 2 sec -> CANCEL_ONLY");
+        ok(zfb_card_action(1u, 3u, 1, 0) == ZFB_ACT_NEF_ONLY,    "RAW-only Role 3 pri -> NEF_ONLY");
+        ok(zfb_card_action(1u, 3u, 1, 1) == ZFB_ACT_CANCEL_ONLY, "RAW-only Role 3 sec -> CANCEL_ONLY");
     }
 
     /* 6a. Simulated boot (default m=0): caves uploaded, all hooks untouched, UI controls valid */
@@ -532,7 +579,7 @@ int main(void) {
     ok(sim_read_pa(sim_va_to_pa(ZFB_CAVE_A_VA), 4u) == ZFB_CAVE_MAGIC, "sim boot: Cave A magic uploaded");
     ok(sim_read_pa(sim_va_to_pa(ZFB_CAVE_A_VA) + ZFB_CAVE_STATE_OFF, 8u) == SIM_STATE_VA, "sim boot: Cave A state pointer patched");
     ok(sim_read_pa(SIM_STATE_VA, 4u) == ZFB_STATE_MAGIC && sim_read_pa(SIM_STATE_VA + 4u, 4u) == 0u, "sim boot: state magic written, armed==0");
-    ok(sim_all_hooks_equal_orig(), "sim boot (m=0): all 18 .text + 17 .data ptrs + 6 .data words untouched");
+    ok(sim_all_hooks_equal_orig(), "sim boot (m=0): all 17 .text + 17 .data ptrs + 6 .data words untouched");
     ok(sim_bits_zero_in_hsfc == 0u, "sim boot: DS 0x0600040A never set to 0 in C15");
 
     int ui_valid = 1;
@@ -563,12 +610,32 @@ int main(void) {
 
     ok(hm == 1u && c15 == 1u && pm == 2u && pt == 4u, "UI events updated hm=1, c15=1 (20fps), pm=2, pt=4 (0.4s)");
     ok(cur_armed == 1u && sim_read_pa(SIM_STATE_VA + 4u, 4u) == 1u, "HSFC armed == 1");
-    ok(sim_all_hooks_installed(), "all 18 .text + 17 .data ptrs + 6 .data words installed");
+    ok(sim_all_hooks_installed(), "all 17 .text + 17 .data ptrs + 6 .data words installed");
     ok((uint32_t)sim_read_pa(zfb_dword_va[0], 4u) == 30u, "0x0A02AE777C raised to 30 for C20");
     ok((uint32_t)sim_read_pa(zfb_dword_va[1], 4u) == 0x7022u, "C15 tile ID patched to 0x7022 (C20)");
     ok(orig_d3 == 1u && sim_ds_d3 == 2u, "orig_d3=1 saved and DS 0x02001945 synced to 2 (0.5s bucket for 0.4s)");
     ok(sim_bits_zero_in_hsfc == 0u, "DS 0x0600040A still never 0 in C15 while modded");
     ok(sim_have_sel == 1u && strstr(sim_saved_sel, "m=1 c=1") != 0, "zfbs.sel persisted on card");
+
+    /* 6b2. Simulated EL1 payload counter updates surface on UI_STATUS via ST_STAT_NEF/ST_STAT_ERR */
+    sim_write_pa(SIM_STATE_VA + offsetof(struct zfb_state, n_nef), 42u, 4u);
+    for (unsigned p = 0; p < POLL_EVERY + 2u; ++p) {
+        sim_run_until_idle(&now_ms, FX_EVENT_TICK, 500u);
+        if (strcmp(sim_controls[UI_STATUS].text, "Live: 42 NEF, 0 err") == 0) break;
+    }
+    ok(strcmp(sim_controls[UI_STATUS].text, "Live: 42 NEF, 0 err") == 0 && drawable(sim_controls[UI_STATUS].text),
+       "sim poll: UI_STATUS shows Live: 42 NEF, 0 err");
+    sim_write_pa(SIM_STATE_VA + offsetof(struct zfb_state, n_nef), 0u, 4u);
+    sim_write_pa(SIM_STATE_VA + offsetof(struct zfb_state, n_fail), 12u, 4u);
+    sim_write_pa(SIM_STATE_VA + offsetof(struct zfb_state, last_err), (uint32_t)(-24), 4u);
+    for (unsigned p = 0; p < POLL_EVERY + 2u; ++p) {
+        sim_run_until_idle(&now_ms, FX_EVENT_TICK, 500u);
+        if (strcmp(sim_controls[UI_STATUS].text, "Err -24: 0 NEF, 12 fail") == 0) break;
+    }
+    ok(strcmp(sim_controls[UI_STATUS].text, "Err -24: 0 NEF, 12 fail") == 0 && drawable(sim_controls[UI_STATUS].text),
+       "sim poll: UI_STATUS shows Err -24: 0 NEF, 12 fail");
+    sim_write_pa(SIM_STATE_VA + offsetof(struct zfb_state, n_fail), 0u, 4u);
+    sim_write_pa(SIM_STATE_VA + offsetof(struct zfb_state, last_err), 0u, 4u);
 
     /* 6c. Busy-guard holdoff (ZF_BUSY_FRAMES, tracked, and 200 ms quiet gap) then clean full restore */
     sim_write_pa(ZF_BUSY_FRAMES, 3u, 4u); /* simulate active HSFC ring frames */

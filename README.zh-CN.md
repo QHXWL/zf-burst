@@ -159,16 +159,17 @@ python3 tests/test_icons.py
 
 | 检查项 | 结果 |
 |---|---|
-| 预检字、全部 18 条 `.text` 挂钩、17 个 `.data` 指针、6 个 `.data` 字以及清零的 Cave A/B 在原厂 C 3.01 EG 与 Fenestra `link81` 中逐字核对 | 通过 |
+| 预检字、全部 17 条 `.text` 挂钩、17 个 `.data` 指针、6 个 `.data` 字以及清零的 Cave A/B 在原厂 C 3.01 EG 与 Fenestra `link81` 中逐字核对 | 通过 |
 | `zf-c301` 的 `.wlm` 包校验（`relocations = 0`、`entry_abi = 1`） | 通过 |
-| 主机单元测试 `tests/test_logic.c`（ASan/UBSan 下 77 项）：H+ 与 HSFC 逻辑、对齐与代码洞不重叠、15/20/25/30 fps 预拍/后拍帧数、`zfbs.sel` 往返、冷启动重载与旧版迁移、全语言安全 UI 校验、完整模拟 IPC 启动/启用/忙碌保持/200 ms 静默窗口还原/热重启不覆写活代码洞/异版固件拒绝 | 通过 |
-| 主机单元测试 `tests/test_nef.c`（ASan/UBSan 下 2,555 项）：FX/DX/16:9/1:1 裁剪、1.0–7.0 bpp TicoRAW 档位、C7D5 CRC、MakerNote 合并、PreviewIFD、截断与随机破坏模糊测试 | 通过 |
+| 主机单元测试 `tests/test_logic.c`（ASan/UBSan 下 107 项）：H+ 与 HSFC 逻辑、对齐与代码洞不重叠、15/20/25/30 fps 预拍/后拍帧数、双卡 `two_lists` / 角色 0–3 分发、`zfbs.sel` 往返、冷启动重载与旧版迁移、实时 NEF/错误计数显示与全语言安全 UI 校验、完整模拟 IPC 启动/启用/忙碌保持/200 ms 静默窗口还原/热重启不覆写活代码洞/异版固件拒绝 | 通过 |
+| 主机单元测试 `tests/test_nef.c`（ASan/UBSan 下 2,648 项）：零拷贝独立 VGA 分段布局、FX/DX/16:9/1:1 裁剪、1.0–7.0 bpp TicoRAW 档位、C7D5 CRC、MakerNote 合并、PreviewIFD、截断与随机破坏模糊测试 | 通过 |
 | 主机单元测试 `tests/test_icons.py`（4/4）：原创 72×36、64×32、68×36 8 位灰度 PNG 结构与可复现性 | 通过 |
-| `zf-qemu` v0.4 + `zf-topscreen` 共存测试（`link81` Fenestra）：启动（原厂）→ 激活（`m=0`，Cave A/B 就位，`armed=0`，35 处挂钩 + 6 个 `.data` 字保持原厂，`zf-topscreen` 生效）→ `C15 + C30 mod = On` + `C15 speed = C20`（35 处挂钩生效，`armed=1`，`0x0A02AE777C = 30`，`0x7022` 图标）→ `Off (stock)`（全部 35 处挂钩 + 6 个 `.data` 字完整还原，`zf-topscreen` 完好，`ZFBS.SEL` 持久化，串口 0 异常） | 通过 |
+| `zf-qemu` v0.4 + `zf-topscreen` 共存测试（`link81` Fenestra）：启动（原厂）→ 激活（`m=0`，Cave A/B 就位，`armed=0`，34 处挂钩 + 6 个 `.data` 字保持原厂，`zf-topscreen` 生效）→ `C15 + C30 mod = On` + `C15 speed = C20`（34 处挂钩生效，`armed=1`，`0x0A02AE777C = 30`，`0x7022` 图标）→ `Off (stock)`（全部 34 处挂钩 + 6 个 `.data` 字完整还原，`zf-topscreen` 完好，`ZFBS.SEL` 持久化，串口 0 异常） | 通过 |
 | 尼康 Zf C 3.01 真机 —— H+ 12 位 RAW 14 / 15 / 16 幅/秒（机械快门） | 通过（v0.2–v0.3） |
+| 尼康 Zf C 3.01 真机 —— C20 / C25 / C30 节拍、0.5 秒预拍与 `ZFBS.SEL` 持久化 | 通过（v0.4 首次实测） |
 
-尚未在真机上实测：H+ 电子快门速度、电子前帘快门下的 15 / 16 幅/秒，以及 C15/C30 实时 RAW + 预拍 + C20/C25 实拍连拍
-（`zf-qemu` 已覆盖挂钩安装、状态块、帧率/图标 `.data` 字、模块共存、`ZFBS.SEL` 与关闭还原，但无法运行实时 HSFC 传感器连拍）。
+尚未在真机上完成复测：H+ 电子快门速度、电子前帘快门下的 15 / 16 幅/秒，以及修复零拷贝 VGA、预 `Y_ALLOC` Fine/Fine★
+与双卡检测后的 C15/C30 实时 `.NEF` 输出（待二次实测）。
 
 ## 免责声明
 

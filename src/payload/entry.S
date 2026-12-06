@@ -105,7 +105,6 @@ zfb_head:
         CALL_THUNK t_hook_e,       hook_e          /* BL 0x410183FC: ring slot alloc */
         CALL_THUNK t_hook_d,       hook_d          /* BL 0x40E6D648: ring TDEC start */
         CALL_THUNK t_hook_r,       hook_r          /* BL 0x40F5E5B8: ready-gate margin */
-        CALL_THUNK t_hook_hold,    hook_hold       /* BL 0x40E6D6C8: ring slot free after decode */
         CALL_THUNK t_hook_write,   hook_write      /* BL 0x40E67CB4: Sink 0 write */
         CALL_THUNK t_hook_d3rule,  hook_d3rule     /* BL 0x405230B0: d3 row rule */
         CALL_THUNK t_hook_g,       hook_g          /* BL 0x403B5828: Pred 0x2F (Image quality unlock) */
@@ -124,10 +123,43 @@ zfb_head:
         CALL_THUNK t_icon_index,   icon_index      /* B  0x40338A1C (replaced) */
         CALL_THUNK t_icon_value,   icon_value      /* B  0x40338AEC (replaced) */
 
+/* ---- BL 0x40E6D6C8: ring slot free after decode; passes (x0=E, x1=x23=R), preserves x1..x17 + NZCV */
+        .global t_hook_hold
+        .type t_hook_hold, %function
+t_hook_hold:
+        sub     sp, sp, #0xa0
+        stp     x29, x30, [sp, #0x00]
+        stp     x1, x2, [sp, #0x10]
+        stp     x3, x4, [sp, #0x20]
+        stp     x5, x6, [sp, #0x30]
+        stp     x7, x8, [sp, #0x40]
+        stp     x9, x10, [sp, #0x50]
+        stp     x11, x12, [sp, #0x60]
+        stp     x13, x14, [sp, #0x70]
+        stp     x15, x16, [sp, #0x80]
+        mrs     x9, nzcv
+        stp     x17, x9, [sp, #0x90]
+        ldr     x9, [sp, #0x50]
+        mov     x1, x23                 /* R verified in x23 at 0x40E6D6C4 */
+        bl      hook_hold
+        ldp     x17, x9, [sp, #0x90]
+        msr     nzcv, x9
+        ldp     x15, x16, [sp, #0x80]
+        ldp     x13, x14, [sp, #0x70]
+        ldp     x11, x12, [sp, #0x60]
+        ldp     x9, x10, [sp, #0x50]
+        ldp     x7, x8, [sp, #0x40]
+        ldp     x5, x6, [sp, #0x30]
+        ldp     x3, x4, [sp, #0x20]
+        ldp     x1, x2, [sp, #0x10]
+        ldp     x29, x30, [sp, #0x00]
+        add     sp, sp, #0xa0
+        ret
+        .size t_hook_hold, . - t_hook_hold
+
 /* ---- pre thunks */
         PRE_THUNK p_submit,   submit_pre,   0xD101C3FF, CONT_SUBMIT     /* 0x40F5AA70 sub sp,sp,#0x70 */
         PRE_THUNK p_teardown, teardown_pre, 0xF81D0FF6, CONT_TEARDOWN   /* 0x40E68920 str x22,[sp,#-0x30]! */
-        PRE_THUNK p_rc,       rc_pre,       0xA9BD5BF7, CONT_RC         /* 0x40E7376C stp x23,x22,[sp,#-0x30]! */
         PRE_THUNK p_cap,      cap_pre,      0xA9BA6FFC, CONT_CAP        /* 0x40FDB278 stp x28,x27,[sp,#-0x60]! */
 
 /* ---- 0x40E51D4C `mov w8, #2` in the TENC request builder: w8 = rate index; every other register kept */

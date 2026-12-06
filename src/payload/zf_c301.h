@@ -48,7 +48,8 @@
 #define ZF_FN_SUB_39E65C     0x4039E65Cull   /* Pred 0x9 second helper */
 #define ZF_FN_IMENU_TILE     0x404B7A8Cull   /* () -> active i-menu tile id */
 #define ZF_FN_PA_TO_VA       0x41146EC4ull   /* (pa_handle) -> cpu_va */
-#define ZF_FN_DCACHE_CLEAN   0x40D30E58ull   /* (va, bytes) */
+#define ZF_FN_DCACHE_INV_EX  0x40D30DECull   /* (va, bytes, limit=0 skips 0x88000 assert) */
+#define ZF_FN_DCACHE_CLEAN_EX 0x40D30E74ull  /* (va, bytes, limit=0 skips 0x88000 assert) */
 #define ZF_FN_LOCK           0x4088445Cull   /* (lock, ticks, tries) -> DB_OK */
 #define ZF_FN_UNLOCK         0x408844DCull
 #define ZF_FN_DB_ADD         0x4086EEF0ull   /* (db, first id, {type, 0, bytes}) -> DB_OK */
@@ -59,7 +60,6 @@
 #define ZF_DB_OK             0x04350080u
 #define ZF_G_CREATE_LOCK     0x0A049E6BE8ull
 #define ZF_G_DB              0x0A049E6CF0ull /* [0] SD, [1] microSD */
-#define ZF_G_PLAN            0x0A04A05BE8ull /* u32 2 = two cards in use */
 #define ZF_G_ROLE            0x0A04A05DBCull /* 0 overflow, 1 backup, 2 RAW pri + JPEG sec, 3 JPEG + JPEG */
 #define ZF_G_PRIMARY         0x0A04A05DC0ull
 #define ZF_G_WRITER_JOB      0x0A03C967F8ull /* +0x18 R, +0xBC entries left */

@@ -36,7 +36,6 @@ DEFAULTS = {
     "ZFB_CAVE_A": CAVE_A_VA,
     "CONT_SUBMIT": 0x40F5AA74,
     "CONT_TEARDOWN": 0x40E68924,
-    "CONT_RC": 0x40E73770,
     "CONT_CAP": 0x40FDB27C,
     "CONT_RATE": 0x40E51D50,
     "CONT_IMENU": 0x404F76A8,
@@ -45,8 +44,8 @@ DEFAULTS = {
     "STOCK_FRAC17": 0x41136E60,
 }
 
-# Ordered 0..17: install 0 -> 17 (readers/teardown/hold/writer before producers/submit);
-# restore 17 -> 0 (submit/producers before readers/teardown).
+# Ordered 0..16: install 0 -> 16 (readers/teardown/hold/writer before producers/submit);
+# restore 16 -> 0 (submit/producers before readers/teardown).
 TEXT_HOOKS = [
     ("icon_index",   0x40338A1C, 0xD284CF09, "B",  "t_icon_index"),
     ("icon_value",   0x40338AEC, 0xD284CF08, "B",  "t_icon_value"),
@@ -61,7 +60,6 @@ TEXT_HOOKS = [
     ("ring_size",    0x41018448, 0x7100041F, "B",  "t_hook_s"),
     ("tdec_start",   0x40E6D648, 0x97FF7F24, "BL", "t_hook_d"),
     ("ready_margin", 0x40F5E5B8, 0x97FC1FFD, "BL", "t_hook_r"),
-    ("rc_params",    0x40E7376C, 0xA9BD5BF7, "B",  "p_rc"),
     ("r_teardown",   0x40E68920, 0xF81D0FF6, "B",  "p_teardown"),
     ("ring_hold",    0x40E6D6C8, 0x9406AB5F, "BL", "t_hook_hold"),
     ("sink0_write",  0x40E67CB4, 0x97E18B45, "BL", "t_hook_write"),
@@ -100,7 +98,7 @@ DATA_WORDS = [
 CALLEE_PREFLIGHT = [
     (0x403F6118, 0x1432AF0F),  # prop_get
     (0x403F611C, 0x1432AFD0),  # prop_set
-    (0x41011234, 0xF81B0FFC),  # alloc_slot (checked dynamically if different, verified below)
+    (0x41011234, 0xA9BE53F5),  # alloc_slot
     (0x406CA9C8, 0xF81E0FF4),  # WRITE_ENTRY
     (0x4086EEF0, 0xF81C0FF8),  # DB_ADD
     (0x40869878, 0xD100C3FF),  # DB_CANCEL
@@ -108,7 +106,8 @@ CALLEE_PREFLIGHT = [
     (0x4088445C, 0xA9BD5BF7),  # LOCK
     (0x408844DC, 0xA9BF7BF3),  # UNLOCK
     (0x41146EC4, 0xD28B5D08),  # PA_TO_VA
-    (0x40D30E58, 0xF81F0FFE),  # DCACHE_CLEAN
+    (0x40D30DEC, 0xA9BE53F5),  # DCACHE_INV_EX
+    (0x40D30E74, 0xA9BE53F5),  # DCACHE_CLEAN_EX
 ]
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -217,8 +216,6 @@ def verify_eg(eg_path: Path) -> None:
         assert got == orig, f"{eg_path.name}: {name} @ {va:#x}: got {got:#010x}, expected {orig:#010x}"
 
     for va, orig in CALLEE_PREFLIGHT:
-        if va == 0x41011234:
-            continue
         got = r_text(va)
         assert got == orig, f"{eg_path.name}: callee @ {va:#x}: got {got:#010x}, expected {orig:#010x}"
 
@@ -336,7 +333,8 @@ def main() -> int:
     ap.add_argument("--gcc", default="aarch64-linux-gnu-gcc", help="AArch64 GCC compiler")
     ap.add_argument("--binutils-prefix", default="aarch64-linux-gnu-", help="prefix for as/ld/objcopy/nm")
     ap.add_argument("--check", action="store_true", help="fail if src/zf_burst_payload.h would change")
-    ap.add_argument("--dump-spec", type=Path, help="optional JSON path to dump hook/ptr table")
+    ap.add_argument("--dump-spec", "--hooks-json", dest="dump_spec", type=Path,
+                    help="optional JSON path to dump hook/ptr table")
     args = ap.parse_args()
 
     for eg_path in args.eg:

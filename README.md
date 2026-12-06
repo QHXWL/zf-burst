@@ -168,17 +168,17 @@ python3 tests/test_icons.py
 
 | Check | Result |
 |---|---|
-| Preflight, all 18 `.text` hook words, 17 `.data` pointers, 6 `.data` words, and zeroed Caves A/B verified against stock C 3.01 EG and Fenestra `link81` | passed |
+| Preflight, all 17 `.text` hook words, 17 `.data` pointers, 6 `.data` words, and zeroed Caves A/B verified against stock C 3.01 EG and Fenestra `link81` | passed |
 | `.wlm` package validation for `zf-c301` (`relocations = 0`, `entry_abi = 1`) | passed |
-| Host unit test `tests/test_logic.c` (77 checks under ASan/UBSan): H+ & HSFC logic, alignment & cave disjointness, 15/20/25/30 fps pre/post counts, `zfbs.sel` round-trip, cold-boot reload & legacy migration, CJK-safe UI validation, full simulated IPC boot/arm/busy-holdoff/200 ms quiet-gap restore/live-hook restart/foreign-word rejection | passed |
-| Host unit test `tests/test_nef.c` (2,555 checks under ASan/UBSan): FX/DX/16:9/1:1 crops, 1.0–7.0 bpp TicoRAW tiers, C7D5 CRCs, MakerNote merge, PreviewIFD, truncation & corruption fuzzing | passed |
+| Host unit test `tests/test_logic.c` (107 checks under ASan/UBSan): H+ & HSFC logic, alignment & cave disjointness, 15/20/25/30 fps pre/post counts, dual-card `two_lists` / Role 0–3 dispatch, `zfbs.sel` round-trip, cold-boot reload & legacy migration, live NEF/error counter formatting & CJK-safe UI validation, full simulated IPC boot/arm/busy-holdoff/200 ms quiet-gap restore/live-hook restart/foreign-word rejection | passed |
+| Host unit test `tests/test_nef.c` (2,648 checks under ASan/UBSan): zero-copy standalone VGA segment layout, FX/DX/16:9/1:1 crops, 1.0–7.0 bpp TicoRAW tiers, C7D5 CRCs, MakerNote merge, PreviewIFD, truncation & corruption fuzzing | passed |
 | Host unit test `tests/test_icons.py` (4/4): analytic-geometry 72×36, 64×32, 68×36 8-bit grayscale PNG structure & reproducibility | passed |
-| `zf-qemu` v0.4 + `zf-topscreen` coexistence (`link81` Fenestra): boot (stock) → activate (`m=0`, Caves A & B staged, `armed=0`, all 35 sites + 6 `.data` words stock, `zf-topscreen` live) → `C15 + C30 mod = On` + `C15 speed = C20` (all 35 sites patched, `armed=1`, `0x0A02AE777C = 30`, `0x7022` icons) → `Off (stock)` (all 35 sites + 6 `.data` words restored to stock, `zf-topscreen` intact, `ZFBS.SEL` persisted, 0 serial faults) | passed |
+| `zf-qemu` v0.4 + `zf-topscreen` coexistence (`link81` Fenestra): boot (stock) → activate (`m=0`, Caves A & B staged, `armed=0`, all 34 sites + 6 `.data` words stock, `zf-topscreen` live) → `C15 + C30 mod = On` + `C15 speed = C20` (all 34 sites patched, `armed=1`, `0x0A02AE777C = 30`, `0x7022` icons) → `Off (stock)` (all 34 sites + 6 `.data` words restored to stock, `zf-topscreen` intact, `ZFBS.SEL` persisted, 0 serial faults) | passed |
 | Nikon Zf C 3.01 real camera — H+ 12-bit RAW at 14 / 15 / 16 fps (mechanical shutter) | passed (v0.2–v0.3) |
+| Nikon Zf C 3.01 real camera — C20 / C25 / C30 cadence, 0.5 s pre-capture, and `ZFBS.SEL` persistence | passed (v0.4 bench 1) |
 
-Not yet measured / tested on a real camera: H+ rate with the electronic shutter, 15 / 16 fps with EFCS, and live C15/C30 RAW +
-pre-capture + C20/C25 bursts (`zf-qemu` covers hook install, state, pacing/icon `.data` words, coexistence, `ZFBS.SEL`, and
-clean restore, but does not run live HSFC sensor bursts).
+Not yet verified on a real camera: H+ rate with the electronic shutter, 15 / 16 fps with EFCS, and live C15/C30 `.NEF` output +
+pre-`Y_ALLOC` Fine/Fine★ JPEG bursts after the zero-copy VGA & dual-card fixes (pending bench test 2).
 
 ## Disclaimer
 

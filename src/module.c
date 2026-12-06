@@ -141,7 +141,7 @@ enum {
     ST_REST_D3, ST_REST_POST,
     /* Poll & UI */
     ST_UI_QUERY, ST_UI_ITEM, ST_IDLE,
-    ST_REL_A, ST_REL_B, ST_INFO_RD, ST_GET_BITS, ST_SET_BITS, ST_TAB_R, ST_TAB_W, ST_TAB_C,
+    ST_REL_A, ST_REL_B, ST_INFO_RD, ST_STAT_NEF, ST_STAT_ERR, ST_GET_BITS, ST_SET_BITS, ST_TAB_R, ST_TAB_W, ST_TAB_C,
     ST_SAVE_RM, ST_SAVE_OPEN, ST_SAVE_WRITE, ST_SAVE_CLOSE, ST_LEG_PATH, ST_LEG_RM,
     ST_STOP_CLOSE_FILE, ST_STOP_SET, ST_STOP_TW, ST_STOP_TC, ST_DONE
 };
@@ -167,6 +167,8 @@ static uint32_t orig_post = 9u;   /* o: saved stock 0x02001946 (0..3, 9=unset) *
 
 static uint32_t rel_a = 0xffffffffu, rel_b = 0xffffffffu, bits = 0xffffffffu, set_count;
 static uint32_t info_rd[NINFO] = { 3u, 0u, 0u, 0u };
+static uint32_t stat_nef, stat_fail, shown_nef, shown_fail;
+static int32_t stat_err, shown_err;
 static uint64_t cur[NROWS];
 static uint32_t tab_ok, row, pre_ok, hsfc_ok, caves_ready, reuse_state, have_main, leg_n;
 static const char *err, *tab_err, *hsfc_err;
@@ -204,6 +206,16 @@ static uint32_t put_u32(char *d, uint32_t p, uint32_t cap, uint32_t v) {
     while (n && p + 1u < cap) d[p++] = t[--n];
     if (p < cap) d[p] = '\0';
     return p;
+}
+static uint32_t put_i32(char *d, uint32_t p, uint32_t cap, int32_t v) {
+    uint32_t u;
+    if (v < 0) {
+        p = put_str(d, p, cap, "-");
+        u = (uint32_t)(-(v + 1)) + 1u;
+    } else {
+        u = (uint32_t)v;
+    }
+    return put_u32(d, p, cap, u);
 }
 
 static int in_hplus(void) { return rel_a == 1u && rel_b == 2u; }
@@ -454,6 +466,23 @@ static void post_step_text(char *s, uint32_t cap) {
     put_str(s, p, cap, "f)");
 }
 
+static void format_counter_status(char *s, uint32_t cap, uint32_t n_nef, uint32_t n_fail, int32_t last_err) {
+    const uint32_t lim = cap < 28u ? cap : 28u;
+    if (n_fail > 0u) {
+        uint32_t p = put_str(s, 0u, lim, "Err ");
+        p = put_i32(s, p, lim, last_err);
+        p = put_str(s, p, lim, ": ");
+        p = put_u32(s, p, lim, n_nef > 9999u ? 9999u : n_nef);
+        p = put_str(s, p, lim, " NEF, ");
+        p = put_u32(s, p, lim, n_fail > 9999u ? 9999u : n_fail);
+        put_str(s, p, lim, " fail");
+    } else {
+        uint32_t p = put_str(s, 0u, lim, "Live: ");
+        p = put_u32(s, p, lim, n_nef > 999999u ? 999999u : n_nef);
+        put_str(s, p, lim, " NEF, 0 err");
+    }
+}
+
 static void status_text(char *s, uint32_t cap) {
     if (err) { copy_str(s, cap, err); return; }
     if (in_hplus()) {
@@ -468,11 +497,19 @@ static void status_text(char *s, uint32_t cap) {
     }
     if (hm != 0u) {
         if (!hsfc_ok) { copy_str(s, cap, hsfc_err ? hsfc_err : "HSFC guard (stock)"); return; }
+        if (cur_armed && stat_fail > 0u) {
+            format_counter_status(s, cap, stat_nef, stat_fail, stat_err);
+            return;
+        }
         const uint32_t qual = info_rd[0], sz = info_rd[1], area = info_rd[2], tone = info_rd[3];
         if (in_hsfc()) {
             if (tone == 1u && qual <= 1u) { copy_str(s, cap, "HLG: RAW off, HEIF only"); return; }
             if (area == 4u || area == 8u) { copy_str(s, cap, "16:9/1:1 off in C15/C30"); return; }
             if (qual != 1u && sz != 0u)   { copy_str(s, cap, "C15/C30: JPG/HEIF is L"); return; }
+            if (cur_armed && stat_nef > 0u) {
+                format_counter_status(s, cap, stat_nef, 0u, 0);
+                return;
+            }
             const uint32_t fps = rel_b == 6u ? k_c15_fps[c15] : k_c30_fps[c30];
             uint32_t p = put_str(s, 0u, cap, "C");
             p = put_u32(s, p, cap, fps);
@@ -485,6 +522,10 @@ static void status_text(char *s, uint32_t cap) {
                 p = put_str(s, p, cap, " 0f");
             }
             put_str(s, p, cap, cur_armed ? " live" : " wait");
+            return;
+        }
+        if (cur_armed && stat_nef > 0u) {
+            format_counter_status(s, cap, stat_nef, 0u, 0);
             return;
         }
         copy_str(s, cap, cur_armed ? "HSFC hooks live" : "HSFC arming");
@@ -602,8 +643,14 @@ static void end_pass(void) {
                          ((info_rd[1] & 3u) << 19) | ((info_rd[2] & 0xfu) << 21) |
                          ((info_rd[3] & 1u) << 25) | ((cur_armed & 1u) << 26) |
                          ((hm & 3u) << 27) | (err ? 1u << 29 : 0u) | (tab_ok ? 1u << 30 : 0u);
-    if (ui_i == 0u) { shown_sig = sig; stage = ST_UI_QUERY; return; }
-    if (sig != shown_sig) { shown_sig = sig; refresh_ui = 1u; }
+    if (ui_i == 0u) {
+        shown_sig = sig; shown_nef = stat_nef; shown_fail = stat_fail; shown_err = stat_err;
+        stage = ST_UI_QUERY; return;
+    }
+    if (sig != shown_sig || stat_nef != shown_nef || stat_fail != shown_fail || stat_err != shown_err) {
+        shown_sig = sig; shown_nef = stat_nef; shown_fail = stat_fail; shown_err = stat_err;
+        refresh_ui = 1u;
+    }
     stage = ST_IDLE;
 }
 
@@ -822,7 +869,7 @@ static void advance(const FxServiceReply *rp, uint64_t now_ms) {
         if (++row >= NROWS) { tab_ok = 1u; idx = 0u; stage = ST_CA_XL; }
         break;
 
-    /* ---- HSFC preflight: Cave A, Cave B, 18 .text hooks, 17 .data ptrs, 6 .data words */
+    /* ---- HSFC preflight: Cave A, Cave B, 17 .text hooks, 17 .data ptrs, 6 .data words */
     case ST_CA_XL:
         if (!pa_of(rp, ZFB_CAVE_A_VA + (uint64_t)idx * 0x1000u, &probe_pa)) { hsfc_fail("cave A xlate"); stage = ST_OPEN_FILES; break; }
         if (idx == 0u) ca_pa = probe_pa;
@@ -1145,7 +1192,7 @@ static void advance(const FxServiceReply *rp, uint64_t now_ms) {
 
     /* ---- Disarm & gated restore to stock */
     case ST_DISARM_W:
-        if (res == FX_OK) cur_armed = 0u;
+        if (res == FX_OK) { cur_armed = 0u; stat_nef = 0u; stat_fail = 0u; stat_err = 0; }
         stage = ST_DISARM_C;
         break;
     case ST_DISARM_C:
@@ -1247,6 +1294,17 @@ static void advance(const FxServiceReply *rp, uint64_t now_ms) {
     case ST_INFO_RD:
         if (res == FX_OK) info_rd[idx] = (uint32_t)rp->value[0];
         if (++idx < NINFO) break;
+        stage = (cur_armed && state_addr != 0u) ? ST_STAT_NEF : ST_GET_BITS;
+        break;
+    case ST_STAT_NEF:
+        if (res == FX_OK) stat_nef = (uint32_t)rp->value[0];
+        stage = ST_STAT_ERR;
+        break;
+    case ST_STAT_ERR:
+        if (res == FX_OK) {
+            stat_fail = (uint32_t)rp->value[0];
+            stat_err = (int32_t)(uint32_t)(rp->value[0] >> 32);
+        }
         stage = ST_GET_BITS;
         break;
     case ST_GET_BITS:
@@ -1488,6 +1546,8 @@ static void submit(const FxServiceModule *api) {
     case ST_REL_A:      (void)mach_read(api, REL_A_VA, 8u); break;
     case ST_REL_B:      (void)mach_read(api, REL_B_VA, 8u); break;
     case ST_INFO_RD:    (void)mach_read(api, k_info_va[idx], 4u); break;
+    case ST_STAT_NEF:   (void)mach_read(api, state_addr + (uint64_t)offsetof(struct zfb_state, n_nef), 4u); break;
+    case ST_STAT_ERR:   (void)mach_read(api, state_addr + (uint64_t)offsetof(struct zfb_state, n_fail), 8u); break;
     case ST_GET_BITS:   (void)call2(api, get_h, DS_RAW_AD_BITS, 0u); break;
     case ST_SET_BITS:   (void)call2(api, set_h, DS_RAW_AD_BITS, want_bits()); break;
     case ST_STOP_SET:   (void)call2(api, set_h, DS_RAW_AD_BITS, 1u); break;

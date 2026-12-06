@@ -274,9 +274,9 @@ static void dir(const struct wr *w, uint32_t at, const struct de *t, uint32_t n,
 int nef_build(uint8_t *out, uint32_t cap, const struct nef_source *s, struct nef_plan *p)
 {
     if (!out || !s || !p || !s->raw_bytes || !s->width || !s->height || s->width > 0xffffu ||
-        s->height > 0xffffu || (s->pv_data_bytes && !s->pv_data) || cap > 0x7fffffffu)
+        s->height > 0xffffu || cap > 0x7fffffffu)
         return -1;
-    p->head_bytes = p->preview_at = p->preview_bytes = p->strip_at = p->file_bytes = p->thumb_bytes = 0;
+    p->head_bytes = p->preview_at = p->preview_bytes = p->pad_bytes = p->strip_at = p->file_bytes = p->thumb_bytes = 0;
 
     /* image area -> crop on this strip */
     const struct area *a = 0;
@@ -323,15 +323,12 @@ int nef_build(uint8_t *out, uint32_t cap, const struct nef_source *s, struct nef
     uint32_t thumb = te && tl && r32(&x, te + 8u) < x.n && r32(&x, tl + 8u) <= x.n - r32(&x, te + 8u)
                          ? r32(&x, tl + 8u) : 0u;
 
-    /* preview */
-    struct rd ph = { s->pv_head, s->pv_head_bytes };
-    if (!ph.b || ph.n < 4u || rb16(&ph, 0) != 0xffd8u)
+    /* preview (zero-copy segment immediately following head_bytes) */
+    if (s->vga_bytes < 4u || s->vga_bytes > (4u << 20))
         return -3;
-    if (ph.n > cap || s->pv_data_bytes > cap)
-        return -4;
-    uint32_t pv_bytes = ph.n + s->pv_data_bytes;
+    uint32_t pv_bytes = s->vga_bytes;
 
-    /* layout: Exif block | IFD0 | RAW IFD | C7D5 | MN dir + values | PreviewIFD | preview | pad | strip */
+    /* layout: Exif block | IFD0 | RAW IFD | C7D5 | MN dir + values | PreviewIFD | (seg1: vga) | (seg2: pad) | (seg3: strip) */
     uint32_t n0s = 0;
     for (uint32_t i = 0; i < n0; i++)
         n0s += r16(&x, ifd0 + 2u + i * TAG) != 0x014au;
@@ -343,14 +340,16 @@ int nef_build(uint8_t *out, uint32_t cap, const struct nef_source *s, struct nef
     uint32_t mnd = align4(d);    d = mnd + 2u + nmn * TAG + 4u;
     uint32_t vals = align4(d);   d = vals + MT_VALS;
     uint32_t pvd = align4(d);    d = pvd + dir_bytes(PV_ENTRIES);
-    uint32_t pv = align4(d);
-    uint32_t strip = (pv + pv_bytes + 511u) & ~511u;
-    if (strip > cap || s->raw_bytes > 0xffffffffu - strip)
+    uint32_t head = align4(d);
+    if (head > cap || pv_bytes > 0xffffffffu - head - 511u)
+        return -4;
+    uint32_t strip = (head + pv_bytes + 511u) & ~511u;
+    if (s->raw_bytes > 0xffffffffu - strip)
         return -4;
 
     const struct wr w = { out, cap };
     fill(&w, 0, x.b, x.n);
-    fill(&w, x.n, 0, strip - x.n);
+    fill(&w, x.n, 0, head - x.n);
     put32(&w, 4, nifd0);
 
     /* IFD0: the JPEG's entries + SubIFDs (0x14A), ascending */
@@ -408,16 +407,14 @@ int nef_build(uint8_t *out, uint32_t cap, const struct nef_source *s, struct nef
     puts_(&w, vals + 76u, "I0", 3);
     v[V_RES] = pvd + dir_bytes(PV_ENTRIES) - 16u - base; /* MakerNote offsets */
     v[V_RES8] = v[V_RES] + 8u;
-    v[V_JPEG] = pv - base;
+    v[V_JPEG] = head - base;
     v[V_PVB] = pv_bytes;
     dir(&w, pvd, PV_IFD, PV_ENTRIES, v);
 
-    fill(&w, pv, ph.b, ph.n);
-    fill(&w, pv + ph.n, s->pv_data, s->pv_data_bytes);
-
-    p->head_bytes = strip;
-    p->preview_at = pv;
+    p->head_bytes = head;
+    p->preview_at = head;
     p->preview_bytes = pv_bytes;
+    p->pad_bytes = strip - (head + pv_bytes);
     p->strip_at = strip;
     p->file_bytes = strip + s->raw_bytes;
     p->thumb_bytes = thumb;
