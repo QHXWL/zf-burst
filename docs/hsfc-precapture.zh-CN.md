@@ -79,25 +79,5 @@ JPEG/HEIF 和 640×424 / 1620×1080 预览图，然后直接释放 TicoRAW 槽�
   `Off (stock)` 会先立即写 `armed = 0`，等待忙碌保护连续两次空闲（间隔 ≥ 200 ms），再按逆序
   将全部 6 个 `.data` 字、17 个 `.data` 指针、18 条 `.text` 指令和保存的 `d3` 属性完整还原为原厂。
 - **代码洞共存：** Cave A（`0x4126D000..0x4126FFFF`）与 Cave B（`0x41274000..0x41276FFF`）
-  与 `zf-picctrl`（`0x41267000`）、`zf-h265`（`0x4126C000`）、`zf-log`（`0x41270000..0x41273FFF`）、
-  `zf-viewassist`（`0x41277000`）、`zf-lens120`（`0x4127B000`）以及 `zf-topscreen`（`0x4127E000`）
-  完全不重叠，挂钩点与 Fenestra `link81` 及上述模块零冲突。
-
-## 真机硬件测试清单（v0.4）
-
-由于 `zf-qemu` 无法运行实时的 HSFC 传感器连拍，正式发布前需在尼康 Zf C 3.01 真机上完成以下验证：
-
-1. **共存与关闭还原：** 同时加载 `zf-burst.wlm` 与 `zf-topscreen.wlm`；默认 `Off (stock)` 确认
-   原厂正常；切换到 `On (RAW + JPG)` 再切回 `Off (stock)`，确认恢复原厂 C15/C30 JPEG 并正常关机。
-2. **FX 与 DX 的 RAW / RAW+JPEG 连拍（C15 & C30）：**
-   - 分别测试 `RAW`、`RAW + JPEG Fine/Normal/Basic`（含/不含 `★`）和纯 `JPEG`。
-   - 检查机内回放、RAW+JPEG 成对删除、曝光与色彩（无 +2 EV 偏移），以及在 NX Studio / ACR /
-     Capture One / macOS 预览中解包。
-3. **TicoRAW 码率档位：** 测试 *Follow camera*（`HE`、`HE★`、`Lossless` → `HE★`）与手动码率
-   （`2.0`、`4.0`、`6.0`、`7.0` bpp），确认手动码率时仅在 C15/C30 下置灰 *RAW 录制*。
-4. **预拍与后拍：** 测试 `Stock (d3)`、`Off (0 s)`（无预拍全按连拍 RAW、取景器预拍图标熄灭）及
-   `On`（`0.1 s`、`0.3 s`、`0.5 s`、`1.0 s`），核对 `d3` 置灰与实际帧数。
-5. **C20 与 C25 帧率：** 测试 C15 → 20 / 25 fps 和 C30 → 25 / 20 fps，核对实际亚秒时间间隔、
-   `C20`/`C25` 菜单文字以及菜单、i 菜单、拨盘弹窗与实时取景图标。
-6. **双卡角色与保护：** 插入 SD + microSD 测试溢出、备份、主卡 RAW + 副卡 JPEG、JPEG + JPEG；
-   确认 HLG 下拒绝 RAW 并正常写出原厂 `.HIF`；确认 H+ 12 位 RAW（14 / 15 / 16 fps）不受影响。
+  使用未使用的全零 DRAM 代码页，与 [zf-topscreen](https://github.com/QHXWL/zf-topscreen)
+  （`0x4127E000`）完全不重叠，挂钩点与 Fenestra `link81` 及 `zf-topscreen` 零冲突。

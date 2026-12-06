@@ -12,7 +12,7 @@
  *       to 15 / 20 / 25 / 30 fps via RW jump tables 0x0A02AE7498 / 0x0A02AE7478.
  *     - Speed: C15 -> 15 / 20 / 25 fps, C30 -> 30 / 25 / 20 fps (sensor fraction JT + stage-2 0x0A02AE777C), with live
  *       C20 / C25 text across all 29 languages and clean-room C20 / C25 72x36 / 64x32 / 68x36 PNG icons in core.memory.
- *     - Coexists with zf-topscreen (0x4127E000), zf-picctrl, zf-log, zf-viewassist, zf-lens120: EL1 code in Caves A
+ *     - Coexists with zf-topscreen (0x4127E000) and other modules: EL1 code in Caves A
  *       (0x4126D000) and B (0x41274000) only; explicit "Off (stock)" disarms first, waits on the 9-point HSFC busy guard,
  *       and restores every .text word, .data pointer, .data word, and d3 property to stock. */
 #include "fenestra_sdk.h"
@@ -64,7 +64,7 @@ static const uint32_t k_speed_ms[NSPEED] = { 0u, 66u, 62u };
 static const char k_speed_label[NSPEED][28] = { "14 fps (stock)", "15 fps (66 ms)", "16 fps (62 ms)" };
 static const uint32_t k_legacy_ms[4] = { 58u, 55u, 52u, 50u };
 
-static const char k_cmod_label[3][28] = { "Off (stock)", "On (RAW + JPG)", "On (speed + precap)" };
+static const char k_cmod_label[2][28] = { "Off (stock)", "On (RAW, speed, precap)" };
 static const char k_c15_label[3][28]  = { "15 fps (stock)", "20 fps (C20)", "25 fps (C25)" };
 static const char k_c30_label[3][28]  = { "30 fps (stock)", "25 fps (C25)", "20 fps (C20)" };
 static const uint32_t k_c15_fps[3]    = { 15u, 20u, 25u };
@@ -155,7 +155,7 @@ static uint64_t state_buf, state_addr, ca_h, cb_h, ca_pa, cb_pa, probe_pa;
 /* Persistent user settings (zfbs.sel) */
 static uint32_t on = 1u;          /* h: 1 = 12-bit RAW in H+ */
 static uint32_t sp;               /* s: H+ speed 0..2 (14/15/16 fps) */
-static uint32_t hm;               /* m: C15/C30 mod 0=Off, 1=RAW+JPG, 2=speed+precap */
+static uint32_t hm;               /* m: C15/C30 mod 0=Off, 1=On (RAW+JPEG, speed, pre-capture) */
 static uint32_t c15;              /* c: C15 speed 0=15, 1=20, 2=25 */
 static uint32_t c30;              /* k: C30 speed 0=30, 1=25, 2=20 */
 static uint32_t rc;               /* b: RAW compression 0=Follow, 1..6=2.0..7.0 bpp */
@@ -272,7 +272,7 @@ static uint32_t cfg_word(uint32_t k) {
     if (k == 2u) return k_c30_fps[c30];
     if (k == 3u) return pm;
     if (k == 4u) return pt;
-    return (hm == 1u ? (ZFB_F_RAWMOD | ZFB_F_GRADE) : 0u);
+    return hm ? (ZFB_F_RAWMOD | ZFB_F_GRADE) : 0u;
 }
 static uint32_t hooks_live_count(void) {
     uint32_t n = 0u;
@@ -398,7 +398,7 @@ static void sel_parse(const uint8_t *b, uint32_t n) {
         if (!digits) continue;
         if (key == 'h' && val <= 1u) on = val;
         else if (key == 's' && val <= 6u) sp = val < NSPEED ? val : NSPEED - 1u;
-        else if (key == 'm' && !has_legacy_e && val <= 2u) hm = val;
+        else if (key == 'm' && !has_legacy_e && val <= 2u) hm = val ? 1u : 0u;
         else if (key == 'c' && val <= 2u) c15 = val;
         else if (key == 'k' && val <= 2u) c30 = val;
         else if (key == 'b' && val <= 6u) rc = val;
@@ -470,13 +470,13 @@ static void status_text(char *s, uint32_t cap) {
         if (!hsfc_ok) { copy_str(s, cap, hsfc_err ? hsfc_err : "HSFC guard (stock)"); return; }
         const uint32_t qual = info_rd[0], sz = info_rd[1], area = info_rd[2], tone = info_rd[3];
         if (in_hsfc()) {
-            if (hm == 1u && tone == 1u && qual <= 1u) { copy_str(s, cap, "HLG: RAW off, HEIF only"); return; }
-            if (area == 4u || area == 8u)            { copy_str(s, cap, "16:9/1:1 off in C15/C30"); return; }
-            if (hm == 1u && qual != 1u && sz != 0u)  { copy_str(s, cap, "C15/C30: JPG/HEIF is L"); return; }
+            if (tone == 1u && qual <= 1u) { copy_str(s, cap, "HLG: RAW off, HEIF only"); return; }
+            if (area == 4u || area == 8u) { copy_str(s, cap, "16:9/1:1 off in C15/C30"); return; }
+            if (qual != 1u && sz != 0u)   { copy_str(s, cap, "C15/C30: JPG/HEIF is L"); return; }
             const uint32_t fps = rel_b == 6u ? k_c15_fps[c15] : k_c30_fps[c30];
             uint32_t p = put_str(s, 0u, cap, "C");
             p = put_u32(s, p, cap, fps);
-            p = put_str(s, p, cap, hm == 1u ? (qual == 1u ? " RAW" : qual == 0u ? " RAW+JPG" : " JPG L") : " JPG");
+            p = put_str(s, p, cap, qual == 1u ? " RAW" : qual == 0u ? " RAW+JPG" : " JPG L");
             if (pm == 2u) {
                 p = put_str(s, p, cap, " ");
                 p = put_u32(s, p, cap, pre_frames_for(fps, pt));
@@ -519,11 +519,11 @@ static FxResult ui_item(const FxServiceModule *api, uint32_t id) {
         copy_str(c.text, sizeof(c.text), "12-bit H+ rate");
         for (uint32_t k = 0u; k < NSPEED; ++k) copy_str(c.options[k], sizeof(c.options[k]), k_speed_label[k]);
     } else if (id == UI_CMOD) {
-        c.parent = UI_PAGE; c.kind = FX_UI_CHOICE; c.option_count = 3u; c.value = hm;
+        c.parent = UI_PAGE; c.kind = FX_UI_CHOICE; c.option_count = 2u; c.value = hm;
         if (!hsfc_ok) c.flags &= ~(uint32_t)FX_UI_ENABLED;
         copy_str(c.label, sizeof(c.label), "C15 + C30 mod");
-        copy_str(c.text, sizeof(c.text), "RAW + JPG/HEIF, L size");
-        for (uint32_t k = 0u; k < 3u; ++k) copy_str(c.options[k], sizeof(c.options[k]), k_cmod_label[k]);
+        copy_str(c.text, sizeof(c.text), "RAW + JPG, speed, precap");
+        for (uint32_t k = 0u; k < 2u; ++k) copy_str(c.options[k], sizeof(c.options[k]), k_cmod_label[k]);
     } else if (id == UI_C15) {
         c.parent = UI_PAGE; c.kind = FX_UI_CHOICE; c.option_count = 3u; c.value = c15;
         if (!hsfc_ok) c.flags &= ~(uint32_t)FX_UI_ENABLED;
@@ -1164,7 +1164,7 @@ static void advance(const FxServiceReply *rp, uint64_t now_ms) {
             quiet_passes = 0u;
             last_quiet_ms = 0u;
             if (stopping && now_ms >= stop_deadline_ms) {
-                /* S6 rule: never unpatch .text under a live burst; leave armed == 0 pass-through. */
+                /* Never unpatch .text under a live burst; leave armed == 0 pass-through. */
                 finish_disarm_props();
                 break;
             }
@@ -1294,7 +1294,7 @@ static void advance(const FxServiceReply *rp, uint64_t now_ms) {
             if (ev.event == FX_INPUT_CHANGE) {
                 if (ev.control == UI_HMODE && ev.value <= 1u && ev.value != on) { on = ev.value; changed = 1; }
                 else if (ev.control == UI_HSPEED && ev.value < NSPEED && ev.value != sp && tab_ok) { sp = ev.value; changed = 1; }
-                else if (ev.control == UI_CMOD && ev.value <= 2u && ev.value != hm && hsfc_ok) { hm = ev.value; hsfc_dirty = 1u; d3_dirty = (hm != 0u); changed = 1; }
+                else if (ev.control == UI_CMOD && ev.value <= 1u && ev.value != hm && hsfc_ok) { hm = ev.value; hsfc_dirty = 1u; d3_dirty = (hm != 0u); changed = 1; }
                 else if (ev.control == UI_C15 && ev.value <= 2u && ev.value != c15 && hsfc_ok) { c15 = ev.value; hsfc_dirty = 1u; d3_dirty = (hm != 0u); changed = 1; }
                 else if (ev.control == UI_C30 && ev.value <= 2u && ev.value != c30 && hsfc_ok) { c30 = ev.value; hsfc_dirty = 1u; d3_dirty = (hm != 0u); changed = 1; }
                 else if (ev.control == UI_RAWCOMP && ev.value <= 6u && ev.value != rc && hsfc_ok) { rc = ev.value; hsfc_dirty = 1u; changed = 1; }

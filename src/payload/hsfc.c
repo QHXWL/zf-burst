@@ -80,7 +80,7 @@ typedef void     (*fn_ev_set_t)(uint64_t, uint32_t);
 #define FN_CB_STAR       ((fn_gui_cb_t)(uintptr_t)ZF_FN_CB_STAR)
 #define FN_CB_MODE       ((fn_gui_cb_t)(uintptr_t)ZF_FN_CB_MODE)
 
-/* ---- TicoRAW bitrate & Pool 0x3E granule sizing (S2) */
+/* ---- TicoRAW bitrate & Pool 0x3E granule sizing */
 static const uint8_t k_rate_tenths[9] = { 10u, 20u, 30u, 40u, 50u, 60u, 70u, 15u, 25u };
 
 static uint32_t payload_for(uint32_t idx, uint32_t w, uint32_t h) {
@@ -170,7 +170,7 @@ uint32_t hook_r(void) {
     return m;
 }
 
-/* ---- C15 / C30 sensor fraction & frame counts (S1 + S5) */
+/* ---- C15 / C30 sensor fraction & frame counts */
 uint64_t frac_want(uint32_t type, uint32_t rate_idx, uint32_t w2, uint32_t w3) {
     (void)w2;
     struct zfb_state *st = zfb_st();
@@ -227,7 +227,7 @@ static uint32_t post_count_common(uint32_t opt, uint32_t is_c15) {
 uint32_t post_count_c30(uint32_t opt) { return post_count_common(opt, 0u); }
 uint32_t post_count_c15(uint32_t opt) { return post_count_common(opt, 1u); }
 
-/* ---- Menu grey-out, Image quality unlock & HN8 HUD badges (S3 + S5) */
+/* ---- Menu grey-out, Image quality unlock & HUD badges */
 uint32_t hook_d3rule(uint32_t grp, uint64_t page) {
     const struct zfb_state *st = zfb_st();
     if (st && st->armed && st->pre_mode != 0u) {
@@ -362,7 +362,7 @@ uint32_t cb_mode(uint32_t v, uint64_t rec) {
     return r;
 }
 
-/* ---- C20 / C25 PNG icon hooks (S7b; synthetic 0x7020..0x7025 checked BEFORE armed) */
+/* ---- C20 / C25 PNG icon hooks (synthetic 0x7020..0x7025 checked BEFORE armed) */
 static uint32_t map_icon_id(const struct zfb_state *st, uint32_t id) {
     if (!st) return 0u;
     if ((id - 0x7020u) < 6u) return id;
@@ -421,7 +421,7 @@ uint32_t icon_value(uint32_t id, uint64_t out_len, uint64_t out_va) {
     return 0u;
 }
 
-/* ---- JPEG / HEIF grade & star via RC_PARAMS (S3 6.1) */
+/* ---- JPEG / HEIF grade & star via RC_PARAMS */
 void rc_pre(uint64_t r, uint32_t mode, uint32_t kind) {
     const struct zfb_state *st = zfb_st();
     if (!raw_mod_on(st) || !(st->flags & ZFB_F_GRADE)) return;
@@ -435,7 +435,7 @@ void rc_pre(uint64_t r, uint32_t mode, uint32_t kind) {
     }
 }
 
-/* ---- HSFC submit, ring hold, teardown & Sink 0 dual-card NEF/DCF writer (S4) */
+/* ---- HSFC submit, ring hold, teardown & Sink 0 dual-card NEF/DCF writer */
 void submit_pre(uint64_t r) {
     struct zfb_state *st = zfb_st();
     if (!raw_mod_on(st) || !r) return;

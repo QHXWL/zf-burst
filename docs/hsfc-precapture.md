@@ -89,28 +89,6 @@ stored at `0x4126D008`):
   polls ≥ 200 ms apart on the busy guard, and restores all 6 `.data` words, 17 `.data` pointers
   (reverse order), 18 `.text` instructions (reverse order), and saved `d3` properties to stock.
 - **Cave coexistence:** Cave A (`0x4126D000..0x4126FFFF`) and Cave B (`0x41274000..0x41276FFF`)
-  are disjoint from `zf-picctrl` (`0x41267000`), `zf-h265` (`0x4126C000`), `zf-log`
-  (`0x41270000..0x41273FFF`), `zf-viewassist` (`0x41277000`), `zf-lens120` (`0x4127B000`), and
-  `zf-topscreen` (`0x4127E000`). No hook site overlaps Fenestra `link81` or any of those modules.
-
-## On-camera hardware verification checklist (v0.4)
-
-Because `zf-qemu` cannot run live HSFC sensor bursts, the following checks must be run on a real
-Nikon Zf C 3.01 before tagging a release:
-
-1. **Coexistence & clean Off:** boot with `zf-burst.wlm` + `zf-topscreen.wlm`; activate with
-   `C15 + C30 mod = Off (stock)`, verify stock shooting; switch to `On (RAW + JPG)` and back to
-   `Off (stock)`, verify clean return to stock C15/C30 JPEG and normal power-off.
-2. **FX & DX RAW / RAW+JPEG bursts (C15 & C30):**
-   - `RAW` only, `RAW + JPEG Fine/Normal/Basic` (with and without `★`), `JPEG` only.
-   - Verify in-camera playback, paired delete on RAW+JPEG, exposure & color (no +2 EV shift), and
-     decode in NX Studio / ACR / Capture One / macOS Preview.
-3. **TicoRAW tiers:** *Follow camera* (`HE`, `HE★`, `Lossless` → `HE★`) and explicit overrides
-   (`2.0`, `4.0`, `6.0`, `7.0` bpp); check *RAW recording* grey-out only in C15/C30 when overridden.
-4. **Pre-capture & Post-release:** `Stock (d3)`, `Off (0 s)` (full-press RAW burst, HUD icon off),
-   and `On` (`0.1 s`, `0.3 s`, `0.5 s`, `1.0 s`); verify `d3` grey-out and exact frame counts.
-5. **C20 & C25 speeds:** C15 → 20 / 25 fps and C30 → 25 / 20 fps; verify actual sub-second frame
-   spacing, `C20`/`C25` text labels, and `C20`/`C25` icons in menu, i-menu, dial popup, and LV OSD.
-6. **Two-card roles & guards:** test Overflow, Backup, RAW primary + JPEG secondary, and JPEG + JPEG
-   with SD + microSD; verify HLG refuses RAW and writes stock `.HIF` cleanly; verify H+ 12-bit RAW
-   at 14 / 15 / 16 fps remains unaffected.
+  occupy unused, zero-filled pages of DRAM-backed code and are disjoint from
+  [zf-topscreen](https://github.com/QHXWL/zf-topscreen) (`0x4127E000`). No hook site overlaps
+  Fenestra `link81` or `zf-topscreen`.

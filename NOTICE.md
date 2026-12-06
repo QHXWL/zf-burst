@@ -15,9 +15,13 @@ not affiliated with or endorsed by Nikon or by the Fenestra authors, and the Fen
 have not reviewed this module.
 
 The repository contains no Nikon firmware, decrypted or modified firmware images, extracted
-modules, or vendor resources. The six four-byte instruction words in `src/module.c` are the minimum
-needed to check that the firmware is the version the module was written for before it calls into
-it. Users supply their own camera and firmware.
+modules, or vendor resources. The four-byte instruction words in `src/` and
+`tools/generate_payload.py` are the minimum needed to check that each preflight and hook site holds
+the expected C 3.01 instruction before it is changed; the `C20` and `C25` icons in
+`src/icons_png.h` are generated from analytic geometry by `tools/generate_icons.py` without vendor
+pixels; and `src/payload/c7d5_zf.h` holds only a minimal 912-byte TIFF/EXIF `0xC7D5` metadata
+structure template required for NEF decoder compatibility, with per-frame fields overwritten at
+capture time. Users supply their own camera and firmware.
 
 The software is provided without warranty, as stated in `LICENSE`. Firmware modules
 can cause data loss, card corruption, or camera malfunction; a successful test on one camera is

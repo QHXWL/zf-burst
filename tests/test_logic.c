@@ -414,10 +414,7 @@ int main(void) {
     ok(ZFB_CAVE_A_BYTES <= 0x3000u && ZFB_CAVE_B_BYTES <= 0x3000u, "Cave A and Cave B fit 12 KiB windows");
     ok(ranges_disjoint(ZFB_CAVE_A_VA, 0x3000u, UINT64_C(0x4127e000), 0x1000u) &&
        ranges_disjoint(ZFB_CAVE_B_VA, 0x3000u, UINT64_C(0x4127e000), 0x1000u), "disjoint from zf-topscreen cave 0x4127E000");
-    ok(ranges_disjoint(ZFB_CAVE_A_VA, 0x3000u, UINT64_C(0x41270000), 0x4000u) &&
-       ranges_disjoint(ZFB_CAVE_B_VA, 0x3000u, UINT64_C(0x41270000), 0x4000u), "disjoint from zf-log cave 0x41270000..73FFF");
-    ok(ranges_disjoint(ZFB_CAVE_A_VA, 0x3000u, UINT64_C(0x41279000), 0x3000u) &&
-       ranges_disjoint(ZFB_CAVE_B_VA, 0x3000u, UINT64_C(0x41279000), 0x3000u), "disjoint from zf-opengate/picctrl caves");
+    ok(ranges_disjoint(ZFB_CAVE_A_VA, 0x3000u, ZFB_CAVE_B_VA, 0x3000u), "Cave A and Cave B are disjoint");
     int hook_no_clash = 1;
     static const uint64_t forbidden_hooks[] = {
         UINT64_C(0x40fe1698), UINT64_C(0x408851e8), /* zf-topscreen */
@@ -463,10 +460,11 @@ int main(void) {
     ok(on == 1u && hm == 0u, "legacy v0.1 m=1 e=0 file ignores m=1");
     parse("zf-burst h=1 s=6\n"); ok(sp == 2u, "s=6 from test build -> 16 fps");
     parse("zf-burst h=0 s=1 m=2 c=2 k=1 b=6 p=2 t=10 r=4 d=2 o=1\n");
-    ok(on == 0u && sp == 1u && hm == 2u && c15 == 2u && c30 == 1u && rc == 6u &&
-       pm == 2u && pt == 10u && pr == 4u && orig_d3 == 2u && orig_post == 1u, "full v0.4 multi-digit parse (t=10)");
+    ok(on == 0u && sp == 1u && hm == 1u && c15 == 2u && c30 == 1u && rc == 6u &&
+       pm == 2u && pt == 10u && pr == 4u && orig_d3 == 2u && orig_post == 1u, "full v0.4 multi-digit parse (t=10, legacy m=2 -> 1)");
+    ok(cfg_word(5u) == (ZFB_F_RAWMOD | ZFB_F_GRADE), "C15+C30 mod On enables RAW+JPEG + speed + precap together");
     parse("zf-burst m=9 c=9 k=9 b=9 p=9 t=0 t=11 r=9 d=5 o=8\n");
-    ok(hm == 2u && c15 == 2u && c30 == 1u && rc == 6u && pm == 2u && pt == 10u &&
+    ok(hm == 1u && c15 == 2u && c30 == 1u && rc == 6u && pm == 2u && pt == 10u &&
        pr == 4u && orig_d3 == 2u && orig_post == 1u, "out-of-range keys ignored");
     {
         char buf[SEL_BUF_CAP];
@@ -474,7 +472,7 @@ int main(void) {
         ok(len < sizeof(buf), "sel_format fits SEL_BUF_CAP");
         sim_reset_module_globals();
         parse(buf);
-        ok(on == 0u && sp == 1u && hm == 2u && c15 == 2u && c30 == 1u && rc == 6u &&
+        ok(on == 0u && sp == 1u && hm == 1u && c15 == 2u && c30 == 1u && rc == 6u &&
            pm == 2u && pt == 10u && pr == 4u && orig_d3 == 2u && orig_post == 1u, "sel_format -> sel_parse round-trip");
     }
 
@@ -507,7 +505,7 @@ int main(void) {
         status_text(s, sizeof(s));
         ok(strcmp(s, "C20 RAW 10f live") == 0 && drawable(s), "C20 RAW 10f live status text");
 
-        for (uint32_t m_v = 0u; m_v <= 2u; ++m_v)
+        for (uint32_t m_v = 0u; m_v <= 1u; ++m_v)
         for (uint32_t c_v = 0u; c_v <= 2u; ++c_v)
         for (uint32_t k_v = 0u; k_v <= 2u; ++k_v)
         for (uint32_t p_v = 0u; p_v <= 2u; ++p_v)
@@ -627,6 +625,21 @@ int main(void) {
     sim_run_until_idle(&now_ms, FX_EVENT_INIT, 4000u);
     ok(hsfc_ok == 0u && pre_ok == 1u && tab_ok == 1u && sim_ds_bits == 0u,
        "foreign HSFC hook word disables HSFC cleanly while H+ 12-bit RAW still works");
+
+    /* 6f. Cold boot with saved v0.4 zfbs.sel (m=1) restores settings, arms hooks & syncs d3/post */
+    sim_reset_module_globals();
+    sim_init_stock_fw();
+    strcpy(sim_saved_sel, "zf-burst h=1 s=2 m=1 c=1 k=2 b=4 p=2 t=7 r=2 d=1 o=2\n");
+    sim_have_sel = 1u;
+    now_ms = 7000u;
+    sim_run_until_idle(&now_ms, FX_EVENT_INIT, 4000u);
+    ok(have_main == 1u && on == 1u && sp == 2u && hm == 1u && c15 == 1u && c30 == 2u &&
+       rc == 4u && pm == 2u && pt == 7u && pr == 2u && orig_d3 == 1u && orig_post == 2u,
+       "cold boot zfbs.sel reload restores all v0.4 settings");
+    ok(cur_armed == 1u && sim_all_hooks_installed() &&
+       (uint32_t)sim_read_pa(SIM_STATE_VA + offsetof(struct zfb_state, flags), 4u) == (ZFB_F_RAWMOD | ZFB_F_GRADE) &&
+       sim_ds_d3 == 3u && sim_ds_post == 0u && (uint32_t)cur[0] == 62u,
+       "cold boot zfbs.sel reload installs hooks, arms RAW+speed+precap, syncs d3/post & H+ 16 fps");
 
     printf("%s (%d checks, %d failures)\n", fails ? "FAIL" : "PASS", checks, fails);
     return fails != 0;

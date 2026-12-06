@@ -23,7 +23,7 @@
 #define ZF_PHOTO_MOVIE       0x0A03CD9170ull /* 1 = movie */
 #define ZF_SENSOR_REQ_CLASS  0x0A02ADA8CCull /* req[0x44]: 5 = movie class */
 
-/* ---- HSFC RAW ring (S2) */
+/* ---- HSFC RAW ring */
 #define ZF_G_REQ             0x0A03C7D8A0ull /* +0 lane, +0xB8 TENC rate index */
 #define ZF_SLOT_TABLE        0x0A02B3CA30ull /* u32[4] stock ring slot bytes, mode 3..6 */
 #define ZF_SLOT_FX_HE        0x008E0800u     /* stock FX slot = 2 granules */
@@ -94,7 +94,7 @@
 #define ZF_TEXT_C15          0x0837u
 #define ZF_TEXT_C30          0x0656u
 
-/* ---- busy guard (S6 3.4) */
+/* ---- busy guard */
 #define ZF_BUSY_FSM          0x0A03CCB9F0ull
 #define ZF_BUSY_FRAMES       0x0A03CCBA18ull
 #define ZF_BUSY_HISTORY      0x0A03CCAE48ull

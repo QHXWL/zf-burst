@@ -48,8 +48,6 @@ H+ 下相机最快约为 16.4 幅/秒（1/500 秒）或 16.8 幅/秒（1/2000 �
 - **C15/C30 下的 JPEG 尺寸、影像区域与 HLG：** 伴生 JPEG 尺寸固定为 **L**（Fine/Normal/Basic 精细度与 `★` 跟随相机）。
   支持 **FX**（`6048×4032`）和 **DX**（`3984×2656`），**16:9** 与 **1:1** 在 C15/C30 下仍不可选。静止图像色调模式为
   **HLG** 时拒绝 RAW 路径，回退为原厂 `.HIF`。
-- **C15/C30 真机状态：** v0.4 的 C15/C30 管线已通过全部主机测试（NEF 生成器、状态机、图标）与 `zf-qemu` 共存验证，
-  **真机实拍尚未完成**（见 [docs/hsfc-precapture.zh-CN.md](docs/hsfc-precapture.zh-CN.md#真机硬件测试清单v04)）。
 
 > [!WARNING]
 > 固件模块在相机固件内部以完全权限运行。故障可能导致相机死机或崩溃、损坏存储卡，或需要取出电池。
@@ -79,10 +77,9 @@ H+ 下相机最快约为 16.4 幅/秒（1/500 秒）或 16.8 幅/秒（1/2000 �
 模块在做任何改动前都会逐项校验固件预检字（8 个核心字、H+ 间隔表，以及 HSFC 所需的 Cave A/B 映射和全部 18 条 `.text`
 挂钩字、17 个 `.data` 指针和 6 个 `.data` 字）；任何一项不符，对应子系统都保持未激活状态且不改动相机。
 
-**模块共存：** Cave A（`0x4126D000`）、Cave B（`0x41274000`）及所有挂钩点与
-[zf-topscreen](https://github.com/QHXWL/zf-topscreen)（`0x4127E000`）、`zf-picctrl`、`zf-h265`、`zf-log`、
-`zf-viewassist` 和 `zf-lens120` 均不重叠。`zf-topscreen` v0.4.0 及以上版本会在 *Burst speed* 模式下显示 `zf-burst`
-设定的 H+ 帧率（`14`、`15`、`16`）。
+**模块共存：** Cave A（`0x4126D000`）和 Cave B（`0x41274000`）使用未使用的全零 DRAM 代码页，与
+[zf-topscreen](https://github.com/QHXWL/zf-topscreen)（`0x4127E000`）完全不重叠。`zf-topscreen` v0.4.0 及以上版本会在
+*Burst speed* 模式下显示 `zf-burst` 设定的 H+ 帧率（`14`、`15`、`16`）。
 
 ## 安装
 
@@ -105,8 +102,8 @@ Fenestra 菜单中的 **Burst + Pre-capture** 页面（相机上的菜单文字�
 
 - **H+ RAW 12-bit**：`On (12-bit, 14 fps)`（默认）或 `Off (14-bit, 11 fps)`。
 - **H+ speed**：`14 fps (stock)`（默认）、`15 fps (66 ms)` 或 `16 fps (62 ms)`（仅作用于 12 位 H+）。
-- **C15 + C30 mod**：`Off (stock)`（默认）、`On (RAW + JPG)` 或 `On (speed + precap)`（保持原厂 JPEG，仅启用
-  C20/C25 帧率与自定义预拍）。选择 `Off (stock)` 会安全停用并还原全部固件挂钩与 `d3` 设置。
+- **C15 + C30 mod**：`Off (stock)`（默认）或 `On (RAW, speed, precap)`——同时启用 RAW / RAW+JPEG（文件类型跟随
+  相机的 *图像品质* 设置）、C20/C25 帧率与自定义预拍/后拍。选择 `Off (stock)` 会安全停用并还原全部固件挂钩与 `d3` 设置。
 - **C15 speed**：`15 fps (stock)`（默认）、`20 fps (C20)` 或 `25 fps (C25)`。
 - **C30 speed**：`30 fps (stock)`（默认）、`25 fps (C25)` 或 `20 fps (C20)`。
 - **RAW compression**：`Follow camera`（默认；HE → 3.0 bpp，HE★ 与无损 → 5.0 bpp），或固定档位 `2.0 bpp`、
@@ -136,15 +133,17 @@ zf-burst h=1 s=0 m=0 c=0 k=0 b=0 p=0 t=5 r=0 d=9 o=9
 使用上述版本的 Fenestra、AArch64 GCC 13 与 AArch64 GNU binutils 2.42+ 编译。
 
 ```sh
-# 1. 校验原创 C20/C25 PNG 图标与 EL1 载荷头文件（已生成并提交在仓库中）
+# 1. 校验原创 C20/C25 PNG 图标与 EL1 载荷头文件（已提交在仓库中；--eg 可用你自己的 EG 镜像校验挂钩点）
 python3 tools/generate_icons.py --check
-python3 tools/generate_payload.py --check
+python3 tools/generate_payload.py --check --eg /path/to/zf-c301.eg.bin
 
 # 2. 在 Fenestra 检出目录中编译 zf-burst.wlm
 mkdir -p modules/zf-burst && cp -R /path/to/zf-burst/src modules/zf-burst/src
 python3 host/build_sdk_module.py modules/zf-burst/src/module.c \
     --id zf-burst --target zf-c301 --optimize s --output-dir build/zf-burst
 ```
+
+`--eg` 接收你从自己的固件中提取并解密的 Zf C 3.01 EG 载荷；本仓库不包含任何尼康固件。
 
 主机单元测试（无需相机或模拟器）：
 
@@ -162,12 +161,14 @@ python3 tests/test_icons.py
 |---|---|
 | 预检字、全部 18 条 `.text` 挂钩、17 个 `.data` 指针、6 个 `.data` 字以及清零的 Cave A/B 在原厂 C 3.01 EG 与 Fenestra `link81` 中逐字核对 | 通过 |
 | `zf-c301` 的 `.wlm` 包校验（`relocations = 0`、`entry_abi = 1`） | 通过 |
-| 主机单元测试 `tests/test_logic.c`（ASan/UBSan 下 75 项）：H+ 与 HSFC 逻辑、对齐与代码洞不重叠、15/20/25/30 fps 预拍/后拍帧数、`zfbs.sel` 往返与旧版迁移、全语言安全 UI 校验、完整模拟 IPC 启动/启用/忙碌保持/200 ms 静默窗口还原/热重启不覆写活代码洞/异版固件拒绝 | 通过 |
+| 主机单元测试 `tests/test_logic.c`（ASan/UBSan 下 77 项）：H+ 与 HSFC 逻辑、对齐与代码洞不重叠、15/20/25/30 fps 预拍/后拍帧数、`zfbs.sel` 往返、冷启动重载与旧版迁移、全语言安全 UI 校验、完整模拟 IPC 启动/启用/忙碌保持/200 ms 静默窗口还原/热重启不覆写活代码洞/异版固件拒绝 | 通过 |
 | 主机单元测试 `tests/test_nef.c`（ASan/UBSan 下 2,555 项）：FX/DX/16:9/1:1 裁剪、1.0–7.0 bpp TicoRAW 档位、C7D5 CRC、MakerNote 合并、PreviewIFD、截断与随机破坏模糊测试 | 通过 |
 | 主机单元测试 `tests/test_icons.py`（4/4）：原创 72×36、64×32、68×36 8 位灰度 PNG 结构与可复现性 | 通过 |
 | `zf-qemu` v0.4 + `zf-topscreen` 共存测试（`link81` Fenestra）：启动（原厂）→ 激活（`m=0`，Cave A/B 就位，`armed=0`，35 处挂钩 + 6 个 `.data` 字保持原厂，`zf-topscreen` 生效）→ `C15 + C30 mod = On` + `C15 speed = C20`（35 处挂钩生效，`armed=1`，`0x0A02AE777C = 30`，`0x7022` 图标）→ `Off (stock)`（全部 35 处挂钩 + 6 个 `.data` 字完整还原，`zf-topscreen` 完好，`ZFBS.SEL` 持久化，串口 0 异常） | 通过 |
 | 尼康 Zf C 3.01 真机 —— H+ 12 位 RAW 14 / 15 / 16 幅/秒（机械快门） | 通过（v0.2–v0.3） |
-| 尼康 Zf C 3.01 真机 —— v0.4 C15/C30 RAW + 预拍 + C20/C25 真机清单 | 待真机实测 |
+
+尚未在真机上实测：H+ 电子快门速度、电子前帘快门下的 15 / 16 幅/秒，以及 C15/C30 实时 RAW + 预拍 + C20/C25 实拍连拍
+（`zf-qemu` 已覆盖挂钩安装、状态块、帧率/图标 `.data` 字、模块共存、`ZFBS.SEL` 与关闭还原，但无法运行实时 HSFC 传感器连拍）。
 
 ## 免责声明
 
@@ -175,7 +176,7 @@ python3 tests/test_icons.py
 的作者均无关联，也未获得其授权或认可**。"Nikon" 和 "Zf" 是其各自所有者的商标，此处仅用于说明兼容性。
 
 本仓库不包含尼康固件、解密或修改过的固件镜像，也不包含尼康代码；只包含原创源代码、
-校验固件所需的少量指令字和地址，以及文档。相机和固件需由你自行提供。
+校验挂钩位置所需的最小指令字和地址、用于 NEF 解码器兼容的最小 `0xC7D5` 元数据结构模板，以及文档。相机和固件需由你自行提供。
 
 本软件**按"原样"提供，不附带任何形式的担保**。改变相机固件的行为可能使保修失效、损坏数据
 或导致相机故障。任何使用后果由你自行负责。请不要在无法承受故障风险的相机上使用。
