@@ -175,10 +175,9 @@ python3 tests/test_icons.py
 | Host unit test `tests/test_icons.py` (4/4): analytic-geometry 72×36, 64×32, 68×36 8-bit grayscale PNG structure & reproducibility | passed |
 | `zf-qemu` v0.4 + `zf-topscreen` coexistence (`link81` Fenestra): boot (stock) → activate (`m=0`, Caves A & B staged, `armed=0`, all 35 sites + 6 `.data` words stock, `zf-topscreen` live) → `C15 + C30 mod = On` + `C15 speed = C20` (all 35 sites patched, `armed=1`, `0x0A02AE777C = 30`, `0x7022` icons) → `Off (stock)` (all 35 sites + 6 `.data` words restored to stock, `zf-topscreen` intact, `ZFBS.SEL` persisted, 0 serial faults) | passed |
 | Nikon Zf C 3.01 real camera — H+ 12-bit RAW at 14 / 15 / 16 fps (mechanical shutter) | passed (v0.2–v0.3) |
-| Nikon Zf C 3.01 real camera — C20 / C25 / C30 cadence, 0.5 s pre-capture, and `ZFBS.SEL` persistence | passed (v0.4 bench 1) |
+| Nikon Zf C 3.01 real camera — C15 / C20 / C25 / C30 live `.NEF` + Fine★ `.JPG`, 0.5 s pre-capture, 98-frame continuous RAW burst, 2-card Role 2 (307/307 `.NEF` decoded, 140/140 Fine★ `.JPG` + VGA/FHD valid), and `ZFBS.SEL` persistence | passed (v0.4.0) |
 
-Not yet verified on a real camera: H+ rate with the electronic shutter, 15 / 16 fps with EFCS, and live C15/C30 `.NEF` output +
-pre-`Y_ALLOC` Fine/Fine★ JPEG bursts after the zero-copy VGA & dual-card fixes (pending bench test 2).
+Not yet measured on a real camera: H+ rate with the electronic shutter, 15 / 16 fps with EFCS, DX/16:9/1:1 crops in HSFC, and HE★ / 6.0 / 7.0 bpp tiers on-camera (all verified in `test_nef.c` and `zf-qemu`).
 
 ## Disclaimer
 
