@@ -2,8 +2,10 @@
 
 # 尼康 Zf C 3.01：为什么 H+ 下的 NEF 只有 11 幅/秒，以及 zf-burst 改了什么
 
-zf-burst（模块 id `zf-burst`）背后的笔记。地址是 C 3.01 EG 镜像（加载基址 `0x40160000`）中的 EXPEED 虚拟地址，
-通过静态反汇编找到，并在 zf-qemu 模拟器中用内存读取核对过。原厂 EG 与 Fenestra link81 核心在下列所有地址处完全相同。
+`zf-burst`（模块 id `zf-burst`）中 **H+** 部分背后的笔记。v0.4 的 C15 / C30 RAW、预拍与
+C20 / C25 技术说明见 [hsfc-precapture.zh-CN.md](hsfc-precapture.zh-CN.md)。地址是 C 3.01 EG
+镜像（加载基址 `0x40160000`）中的 EXPEED 虚拟地址，通过静态反汇编找到，并在 zf-qemu 模拟器中用
+内存读取核对过。原厂 EG 与 Fenestra link81 核心在下列所有地址处完全相同。
 
 ## 原厂速度
 
@@ -84,7 +86,12 @@ NEF (RAW) 和 NEF + JPEG/HEIF 为 11 幅/秒。使用电子快门（静音模式
 5. 空闲时每隔几次调用：读取两个释放模式字（`FX_MACHINE_READ`，在 `0x0A03CD9188` 和 `0x0A03CD9190` 各读 8 字节），读取
    `0x0600040A`，如果与想要的值（选项开且在 H+ 下为 `0`，否则为 `1`）不同，就调用 `prop_set` 并读回核对；然后读取三个表字，
    12 位部分与所选速度不同的就写入（向物理地址 `FX_MACHINE_WRITE`，再 `FX_MACHINE_CLEAN`）。只有状态行文字变化时才重绘。
-6. 收到 STOP 时：`prop_set(0x0600040A, 1)`，再写回原厂表字。
+6. 收到 STOP（或 C15/C30 选 `Off (stock)`）时：`prop_set(0x0600040A, 1)`，写回原厂表字
+   （同时经由忙碌保护停用并还原全部 HSFC 挂钩、指针与数据字；详见
+   [hsfc-precapture.zh-CN.md](hsfc-precapture.zh-CN.md)）。
 
-资源：Fenestra 服务 `core.machine`、`core.translation`（可选：没有它 *H+ speed* 不可用）、`card.files`（可选：没有它就不能记住所选项）
-和 `core.memory`（一个 64 字节的路径缓冲区；没有它所选项只写入一次、不再更新），三个原生函数绑定，无挂钩，无代码页，默认栈。
+资源（H+ 路径）：Fenestra 服务 `core.machine`、`core.translation`（可选：没有它 *H+ speed* 与
+HSFC 均不可用）、`card.files`（可选：没有它就不能记住所选项）和 `core.memory`（一个 64 字节的
+路径缓冲区；HSFC 预检通过时另分配 `0x38000` 字节状态块并使用代码洞 Cave A/B `0x4126D000` /
+`0x41274000`）。注意：在 C15 和 C30 下**绝不**把 `0x0600040A` 设为 `0`——HSFC 10 号通道本身
+已是 12 位，`want_bits()` 在 H+ 以外始终保持 `0x0600040A = 1`。

@@ -2,9 +2,11 @@
 
 # Nikon Zf C 3.01: why NEF in H+ is 11 fps, and what zf-burst changes
 
-Notes behind zf-burst (module id `zf-burst`). Addresses are EXPEED virtual addresses in the C 3.01 EG image (load base
-`0x40160000`). They were found by static disassembly and checked with memory reads in the zf-qemu emulator. The stock EG and
-the Fenestra link81 cores are identical at every address below.
+Notes behind the **H+** part of `zf-burst` (module id `zf-burst`). For the v0.4 C15 / C30 RAW,
+pre-capture, and C20 / C25 notes see [hsfc-precapture.md](hsfc-precapture.md). Addresses are EXPEED
+virtual addresses in the C 3.01 EG image (load base `0x40160000`). They were found by static
+disassembly and checked with memory reads in the zf-qemu emulator. The stock EG and the Fenestra
+link81 cores are identical at every address below.
 
 ## Stock rates
 
@@ -94,8 +96,13 @@ second word.
    `0x0A03CD9190`), reads `0x0600040A`, and if it differs from the wanted value (`0` in H+ with the option on, else `1`) calls
    `prop_set` and reads it back; then reads the three table words and writes (`FX_MACHINE_WRITE` to the physical address, then
    `FX_MACHINE_CLEAN`) each whose 12-bit half differs from the chosen speed. The status row is redrawn only when its text changed.
-6. On STOP: `prop_set(0x0600040A, 1)`, then the stock table words.
+6. On STOP (or `Off (stock)` for C15/C30): `prop_set(0x0600040A, 1)`, then the stock table words
+   (and HSFC hooks/pointers/words are disarmed and restored via the busy guard; see
+   [hsfc-precapture.md](hsfc-precapture.md)).
 
-Resources: Fenestra services `core.machine`, `core.translation` (optional: without it *H+ speed* is off), `card.files`
-(optional: without it the choice is not remembered) and `core.memory` (one 64-byte path buffer; without it the choice is
-written once and not updated), three native function bindings, no hooks, no code pages, default stacks.
+Resources (H+ path): Fenestra services `core.machine`, `core.translation` (optional: without it
+*H+ speed* and HSFC are off), `card.files` (optional: without it settings are not remembered), and
+`core.memory` (a 64-byte path buffer, plus the `0x38000`-byte HSFC state block and Caves A/B
+`0x4126D000` / `0x41274000` when the HSFC preflight passes). Note that `0x0600040A` is **never**
+set to `0` in C15 or C30: HSFC lane 10 is already 12-bit, and `want_bits()` keeps `0x0600040A = 1`
+outside H+.

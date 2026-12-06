@@ -63,7 +63,7 @@ static uint32_t sim_bits_zero_in_hsfc;
 static FxUiControl sim_controls[UI_LAST + 1u];
 static FxUiEvent sim_next_ev;
 static int sim_has_ev;
-static uint32_t sim_clean_count, sim_isync_count;
+static uint32_t sim_clean_count, sim_isync_count, sim_cave_uploads;
 static FxServiceExchange sim_ex;
 
 static uint64_t sim_va_to_pa(uint64_t va) {
@@ -176,7 +176,7 @@ static void sim_init_stock_fw(void) {
     sim_ds_bits = 1u; sim_ds_d3 = 1u; sim_ds_post = 2u;
     sim_bits_zero_in_hsfc = 0u;
     sim_has_ev = 0;
-    sim_clean_count = sim_isync_count = 0u;
+    sim_clean_count = sim_isync_count = sim_cave_uploads = 0u;
 
     for (unsigned i = 0; i < NPRE; ++i)
         sim_write_pa(sim_va_to_pa(k_pre_va[i]), k_pre_val[i], 4u);
@@ -245,8 +245,8 @@ static void sim_service_req(const FxServiceRequest *q, FxServiceReply *r) {
         return;
     }
     if (pop == FX_BIND_STORE) {
-        if (h == H_CA && sub + len <= sizeof(sim_cave_a)) memcpy(sim_cave_a + sub, q->data, (size_t)len);
-        else if (h == H_CB && sub + len <= sizeof(sim_cave_b)) memcpy(sim_cave_b + sub, q->data, (size_t)len);
+        if (h == H_CA && sub + len <= sizeof(sim_cave_a)) { memcpy(sim_cave_a + sub, q->data, (size_t)len); ++sim_cave_uploads; }
+        else if (h == H_CB && sub + len <= sizeof(sim_cave_b)) { memcpy(sim_cave_b + sub, q->data, (size_t)len); ++sim_cave_uploads; }
         else r->result = FX_ARGUMENT;
         return;
     }
@@ -572,7 +572,7 @@ int main(void) {
     ok(sim_bits_zero_in_hsfc == 0u, "DS 0x0600040A still never 0 in C15 while modded");
     ok(sim_have_sel == 1u && strstr(sim_saved_sel, "m=1 c=1") != 0, "zfbs.sel persisted on card");
 
-    /* 6c. Busy-guard holdoff on "Off (stock)" then clean full restore once idle */
+    /* 6c. Busy-guard holdoff (ZF_BUSY_FRAMES, tracked, and 200 ms quiet gap) then clean full restore */
     sim_write_pa(ZF_BUSY_FRAMES, 3u, 4u); /* simulate active HSFC ring frames */
     sim_next_ev = (FxUiEvent){ .serial = 5u, .control = UI_CMOD, .event = FX_INPUT_CHANGE, .value = 0u };
     sim_has_ev = 1;
@@ -580,15 +580,45 @@ int main(void) {
     ok(cur_armed == 0u && sim_read_pa(SIM_STATE_VA + 4u, 4u) == 0u, "Off (stock): disarmed immediately even while busy");
     ok((uint32_t)sim_read_pa(sim_va_to_pa(zfb_text_va[0]), 4u) == zfb_text_new[0], "Off (stock): .text hooks held while ZF_BUSY_FRAMES != 0");
 
-    sim_write_pa(ZF_BUSY_FRAMES, 0u, 4u); /* burst drained */
-    for (int pass = 0; pass < 8 && !sim_all_hooks_equal_orig(); ++pass) {
-        now_ms += 25u;
+    /* Still held if tracked != 0 even when ZF_BUSY_FRAMES == 0 and kept == 0 */
+    sim_write_pa(ZF_BUSY_FRAMES, 0u, 4u);
+    sim_write_pa(SIM_STATE_VA + offsetof(struct zfb_state, tracked), 1u, 4u);
+    now_ms += 250u;
+    sim_run_until_idle(&now_ms, FX_EVENT_TICK, 500u);
+    ok((uint32_t)sim_read_pa(sim_va_to_pa(zfb_text_va[0]), 4u) == zfb_text_new[0], "Off (stock): .text hooks held while state.tracked != 0");
+
+    /* Clear tracked: first quiet pass arms timer; <200 ms poll still holds; >=200 ms poll restores */
+    sim_write_pa(SIM_STATE_VA + offsetof(struct zfb_state, tracked), 0u, 4u);
+    now_ms += 50u;
+    sim_run_until_idle(&now_ms, FX_EVENT_TICK, 40u);
+    ok(quiet_passes == 1u && (uint32_t)sim_read_pa(sim_va_to_pa(zfb_text_va[0]), 4u) == zfb_text_new[0],
+       "Off (stock): first quiet pass recorded, waiting >=200 ms before unpatching");
+    now_ms += 50u;
+    sim_run_until_idle(&now_ms, FX_EVENT_TICK, 40u);
+    ok(quiet_passes == 1u && (uint32_t)sim_read_pa(sim_va_to_pa(zfb_text_va[0]), 4u) == zfb_text_new[0],
+       "Off (stock): poll <200 ms keeps quiet_passes==1 and holds hooks");
+    for (int pass = 0; pass < 6 && !sim_all_hooks_equal_orig(); ++pass) {
+        now_ms += 220u;
         sim_run_until_idle(&now_ms, FX_EVENT_TICK, 2000u);
     }
     ok(sim_all_hooks_equal_orig(), "Off (stock): every .text word, .data pointer, and .data word restored to stock");
     ok(sim_ds_d3 == 1u, "Off (stock): DS 0x02001945 restored to saved orig_d3");
 
-    /* 6d. Foreign firmware hook word rejected cleanly while H+ still works */
+    /* 6d. Restart with hooks live reuses state & caves without overwriting live Cave A/B */
+    sim_next_ev = (FxUiEvent){ .serial = 6u, .control = UI_CMOD, .event = FX_INPUT_CHANGE, .value = 1u };
+    sim_has_ev = 1;
+    sim_run_until_idle(&now_ms, FX_EVENT_TICK, 4000u);
+    ok(cur_armed == 1u && sim_all_hooks_installed(), "re-armed before simulated module restart");
+    {
+        const uint32_t uploads_before = sim_cave_uploads;
+        sim_reset_module_globals();
+        now_ms += 500u;
+        sim_run_until_idle(&now_ms, FX_EVENT_INIT, 4000u);
+        ok(reuse_state == 1u && caves_ready == 1u && cur_armed == 1u && sim_cave_uploads == uploads_before,
+           "restart with live hooks reuses existing state & skips live cave overwrite");
+    }
+
+    /* 6e. Foreign firmware hook word rejected cleanly while H+ still works */
     sim_reset_module_globals();
     sim_init_stock_fw();
     sim_write_pa(sim_va_to_pa(zfb_text_va[7]), 0xdeadbeefu, 4u);

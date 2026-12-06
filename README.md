@@ -1,23 +1,30 @@
 <p align="right"><b>English</b> | <a href="README.zh-CN.md">简体中文</a></p>
 
-# zf-burst — RAW at 14, 15 or 16 fps in continuous H (extended) on the Nikon Zf
+# zf-burst — H+ 14–16 fps RAW and C15/C30 RAW + Pre-capture on the Nikon Zf
 
 A [Fenestra](https://github.com/WonderLantern/Fenestra) `.wlm` module for the **Nikon Zf, firmware C 3.01**
 (module file `zf-burst.wlm`, module id `zf-burst`).
 
-In continuous H (extended), shown as **H+** below, the Zf shoots JPEG and HEIF at 14 fps but NEF (RAW) and NEF + JPEG/HEIF at
-only 11 fps. With this module, H+ shoots NEF at the JPEG rate, **14 fps** with the mechanical or electronic front-curtain shutter,
-and optionally at **15 or 16 fps**.
+`zf-burst` v0.4 provides two independent capabilities on the Nikon Zf:
 
-| Release mode | NEF (RAW), NEF + JPEG/HEIF, stock | with zf-burst |
+1. **H+ (continuous H extended):** shoots NEF (RAW) and NEF + JPEG/HEIF at the JPEG rate, **14 fps** with the mechanical or
+   electronic front-curtain shutter, and optionally at **15 or 16 fps**.
+2. **C15 / C30 high-speed frame capture (HSFC, off by default):** unlocks **NEF (RAW)** and **NEF + JPEG** (L size, camera
+   grade and `★`) in C15 and C30 — both with **Pre-release capture (0.1–1.0 s in 0.1 s steps)** and with pre-capture off —
+   supports **FX and DX**, all four **two-card roles** (Overflow, Backup, RAW primary + JPEG secondary, JPEG + JPEG),
+   selectable **TicoRAW compression (2.0–7.0 bpp or follow camera)**, and **15 / 20 / 25 / 30 fps** pacing with live
+   **C20 / C25** labels and icons.
+
+| Release mode | Stock Nikon Zf | with `zf-burst` |
 |---|---|---|
-| H+, mechanical or electronic front-curtain shutter | 11 fps, 14-bit NEF | **14 fps** (or **15 / 16 fps** with *H+ speed*), 12-bit NEF |
-| H+, electronic shutter (silent mode) | 8.3 fps, 14-bit NEF | 12-bit NEF; rate not measured (JPEG: 15 fps) |
-| every other release mode (S, CL, CH, C15, C30, self-timer) | as stock, 14-bit NEF | unchanged, 14-bit NEF |
+| **H+**, mechanical / EFCS | 11 fps, 14-bit NEF | **14 fps** (or **15 / 16 fps** with *H+ speed*), 12-bit NEF |
+| **H+**, electronic shutter (silent) | 8.3 fps, 14-bit NEF | 12-bit NEF; rate not measured (JPEG: 15 fps) |
+| **C15 / C30** (*C15 + C30 mod* on) | 15 / 30 fps, JPEG/HEIF only, d3 `0.3 / 0.5 / 1.0 s` | **15 / 20 / 25 / 30 fps**, **RAW / RAW+JPEG / JPEG**, **0.1–1.0 s** pre-capture (or **Off**), FX + DX, 2-card roles |
+| Every other release mode (S, CL, CH, self-timer) | as stock, 14-bit NEF | unchanged, 14-bit NEF |
 
 *H+ speed* also applies to JPEG / HEIF in H+.
 
-Measured on a Zf, mechanical shutter, 12-bit NEF, frame rate from the files' sub-second capture times:
+Measured on a Zf (H+, mechanical shutter, 12-bit NEF, frame rate from the files' sub-second capture times):
 
 | *H+ speed* | 1/500 s | 1/2000 s |
 |---|---|---|
@@ -25,13 +32,27 @@ Measured on a Zf, mechanical shutter, 12-bit NEF, frame rate from the files' sub
 | 15 fps | 15.0–15.2 fps | — |
 | 16 fps | 16.1 fps | 16.0 fps |
 
-The camera does not go faster than about 16.4 fps (1/500 s) or 16.8 fps (1/2000 s): intervals shorter than 62 ms were tested and
-all ran at that limit, so they are not offered. Slow shutter speeds lower every rate, because the exposure adds to each frame
-(at 1/125 s every setting gave about 13 fps).
+The camera does not go faster than about 16.4 fps (1/500 s) or 16.8 fps (1/2000 s) in H+: intervals shorter than 62 ms were
+tested and all ran at that limit, so they are not offered. Slow shutter speeds lower every rate because exposure adds to each
+frame (at 1/125 s every H+ setting gave about 13 fps).
 
-**The trade-offs:** NEF files taken in H+ are 12-bit instead of 14-bit, with slightly less tonal depth in deep shadows (other
-release modes keep 14-bit NEF). 15 and 16 fps run the mechanical shutter faster than Nikon's rated 14 fps: more shutter wear,
-and frame integrity at those rates was only checked on a few bursts.
+### Trade-offs & limits
+
+- **H+ 12-bit & overclock:** NEF files taken in H+ are 12-bit instead of 14-bit, with slightly less tonal depth in deep shadows
+  (other release modes keep 14-bit NEF). 15 and 16 fps run the mechanical shutter faster than Nikon's rated 14 fps (more shutter
+  wear).
+- **C15/C30 12-bit readout in 14-bit TicoRAW NEF:** the Zf's high-speed sensor lane reads out at 12-bit (`6064×4040`) and feeds
+  Nikon's TicoRAW encoder. Output NEFs are written in Nikon's 14-bit TicoRAW container (`BitsPerSample = 14`, black level
+  `1008`, `Compression = 34713`) so exposure and rendering match native Zf TicoRAW NEFs.
+- **TicoRAW compression:** true Lossless RAW is not physically supported on the high-speed lane. In *Follow camera* mode,
+  camera *Lossless* maps to **HE★ (5.0 bpp)**; *HE* (3.0 bpp, 225 ring frames) and *HE★* (5.0 bpp, 112 frames) follow the
+  camera directly, and the module also offers **2.0, 4.0, 6.0 (112 frames), and 7.0 bpp (90 frames)** overrides.
+- **JPEG size, image area, and HLG in C15/C30:** companion JPEG size is fixed at **L** (grade Fine/Normal/Basic and `★` follow
+  the camera). **FX** (`6048×4032`) and **DX** (`3984×2656`) are supported; **16:9** and **1:1** remain unavailable in C15/C30.
+  In **HLG** tone mode (`Still tone mode = HLG`), the RAW path is refused and stock `.HIF` is written.
+- **On-camera C15/C30 status:** the v0.4 C15/C30 pipeline is verified in host tests (NEF builder, logic/IPC state machine,
+  icons) and in `zf-qemu` alongside `zf-topscreen`, and is **pending on-camera hardware validation** (see
+  [docs/hsfc-precapture.md](docs/hsfc-precapture.md#on-camera-hardware-verification-checklist-v04)).
 
 > [!WARNING]
 > Firmware modules run with full privileges inside the camera firmware. A fault can freeze or
@@ -40,20 +61,18 @@ and frame integrity at those rates was only checked on a few bursts.
 
 ## How it works
 
-RAW H+ is slower because the Zf records NEF at 14 bit, and reading the sensor out at 14 bit takes longer. The firmware has a
-12/14-bit RAW setting (`RawAdBits`), but the Zf menus don't show it, so it always stays at 14 bit. Set to 12 bit, NEF in H+
-reaches the JPEG rate.
+- **H+ (`docs/h-plus-raw.md`):** watches the release mode and sets the hidden `RawAdBits` setting (`0x0600040A`) to 12-bit only
+  while H+ is selected (and back to 14-bit everywhere else — never 0 in C15/C30). *H+ speed* updates the 12-bit CH-extended
+  interval words in RAM (`0x0A02B71FD0`) to 66 ms (15 fps) or 62 ms (16 fps).
+- **C15 / C30 (`docs/hsfc-precapture.md`):** stock C15/C30 already encodes every frame into DRAM Pool `0x3E` as TicoRAW before
+  generating the JPEG. When *C15 + C30 mod* is enabled, `zf-burst` installs its EL1 payload into two 12 KiB DRAM caves
+  (`0x4126D000` and `0x41274000`, state block in `core.memory`), retains the encoded TicoRAW slot across JPEG encode, wraps it
+  with a native-compatible NEF header and 640×424 preview, registers it through the camera's own DCF API on one or two cards,
+  and optionally adjusts sensor pacing (`15 / 20 / 25 / 30 fps`), pre-/post-release counts, and `C20` / `C25` labels and icons.
+  Selecting **`Off (stock)`** disarms immediately, waits for two quiet polls (≥ 200 ms apart) on the 9-point HSFC busy guard,
+  and restores every `.text` word, `.data` pointer, `.data` word, and `d3` setting back to stock.
 
-The module watches the release mode. While H+ is selected, it sets that setting to 12-bit; in every other release mode, and
-when Fenestra stops the module, it sets it back to 14-bit. It changes nothing else: no hooks, no patched code, no memory
-writes of its own. It reads and writes the setting through the firmware's own settings functions, the same ones
-Fenestra's photo-tools module uses.
-
-*H+ speed* (off by default): the firmware paces H+ from a small table of frame intervals, 71 ms (14 fps) for 12-bit. The module
-sets that entry to 66 ms (15 fps) or 62 ms (16 fps) while it runs and puts the stock value back when Fenestra stops it. The table
-is in RAM, so the camera starts stock without the module.
-
-Details and addresses: [docs/h-plus-raw.md](docs/h-plus-raw.md).
+Details and addresses: [docs/h-plus-raw.md](docs/h-plus-raw.md) and [docs/hsfc-precapture.md](docs/hsfc-precapture.md).
 
 ## Requirements
 
@@ -62,14 +81,13 @@ Details and addresses: [docs/h-plus-raw.md](docs/h-plus-raw.md).
   `v0.1.0-2-g67ca45f` (commit [`67ca45f`](https://github.com/WonderLantern/Fenestra/commit/67ca45f4a6d49a095ddf7ddb1dccd5954a56c780)), target `zf-c301`.
 - An exFAT memory card with the `FENESTRA` folder Fenestra uses.
 
-The module checks the firmware before it changes anything. It reads the three code locations it depends on (the settings
-get/set functions and the code that keeps the release mode) and only proceeds if each holds the expected C 3.01
-instructions. Otherwise its page shows "Wrong firmware, inactive" and the camera is left untouched. Before it writes the
-interval table it checks every word it would change: each must hold the stock value or one of the module's own values,
-otherwise the table is left alone.
+Before changing anything, the module verifies all firmware preflight words (8 core words, the H+ interval table, and — for
+HSFC — Cave A/B translations and all 18 `.text` hook words, 17 `.data` pointers, and 6 `.data` words). Any mismatch leaves the
+affected subsystem inactive and untouched.
 
-[zf-topscreen](https://github.com/QHXWL/zf-topscreen) v0.4.0 and later shows the rate zf-burst sets (`14`, `15`, `16`) in
-its *Burst speed* mode.
+**Coexistence:** Caves A (`0x4126D000`) and B (`0x41274000`) and all hook sites are disjoint from
+[zf-topscreen](https://github.com/QHXWL/zf-topscreen) (`0x4127E000`), `zf-picctrl`, `zf-h265`, `zf-log`, `zf-viewassist`, and
+`zf-lens120`. `zf-topscreen` v0.4.0+ shows the H+ rate `zf-burst` sets (`14`, `15`, `16`) in its *Burst speed* mode.
 
 ## Install
 
@@ -81,71 +99,83 @@ its *Burst speed* mode.
    COPYFILE_DISABLE=1 cp -X zf-burst.wlm "/Volumes/<card>/FENESTRA/"
    find "/Volumes/<card>/FENESTRA" -name '._*' -delete
    ```
-3. Start Fenestra on the camera as usual. Select H+ and check the **Now** row (below).
+3. Start Fenestra on the camera as usual. H+ 12-bit RAW is enabled by default; C15/C30 mod starts **Off (stock)** until you
+   enable it in the menu.
 
-To disable it, rename the file to `zf-burst.wlm.disabled` or use Fenestra's module manager.
+To disable the module completely, first switch *C15 + C30 mod* to `Off (stock)`, then rename the file to
+`zf-burst.wlm.disabled` or use Fenestra's module manager.
 
 ## Menu
 
-Page **Burst speed** in the Fenestra menu (menu text on the camera is in English):
+Page **Burst + Pre-capture** in the Fenestra menu (menu text on the camera is in English):
 
-- **H+ RAW 12-bit**: `On (12-bit, 14 fps)` (default) or `Off (14-bit, 11 fps)`. With `Off` the module keeps NEF at 14-bit in
-  every release mode.
-- **H+ speed**: `14 fps (stock)` (default), `15 fps (66 ms)` or `16 fps (62 ms)`, the 12-bit H+ frame interval for the
-  mechanical, electronic front-curtain and electronic shutter. The 14-bit interval (11 fps) is not changed.
-- **Now**: whether H+ is selected, the NEF bit depth the camera will use and the 12-bit H+ interval, for example
-  `H+, 12-bit, 62 ms` or `not H+, 14-bit, 71 ms`. An error text appears here if something is missing (for example
-  "Wrong firmware, inactive"); `table --` means the interval table could not be checked, so *H+ speed* is greyed out.
+- **H+ RAW 12-bit**: `On (12-bit, 14 fps)` (default) or `Off (14-bit, 11 fps)`.
+- **H+ speed**: `14 fps (stock)` (default), `15 fps (66 ms)`, or `16 fps (62 ms)` for 12-bit H+.
+- **C15 + C30 mod**: `Off (stock)` (default), `On (RAW + JPG)`, or `On (speed + precap)` (stock JPEG with C20/C25 pacing and
+  custom pre-capture). Selecting `Off (stock)` cleanly disarms and restores all firmware hooks and `d3` settings.
+- **C15 speed**: `15 fps (stock)` (default), `20 fps (C20)`, or `25 fps (C25)`.
+- **C30 speed**: `30 fps (stock)` (default), `25 fps (C25)`, or `20 fps (C20)`.
+- **RAW compression**: `Follow camera` (default; maps HE → 3.0 bpp, HE★ & Lossless → 5.0 bpp), or fixed `2.0 bpp`, `HE 3.0 bpp`,
+  `4.0 bpp`, `HE* 5.0 bpp`, `6.0 bpp`, `7.0 bpp`. When overridden, Photo Shooting → *RAW recording* is greyed out in C15/C30.
+- **Pre-capture**: `Stock (d3)` (default), `Off (0 s)` (full-press RAW bursts without pre-release buffering), or
+  `On (0.1-1.0 s)`. When not `Stock (d3)`, Custom Setting `d3` is greyed out and the Live View/EVF badge is kept in sync.
+- **Pre-cap -0.1 s** / **Pre-cap +0.1 s**: adjusts the pre-capture window from `0.1 s` to `1.0 s` and shows the active frame
+  counts for the C15 and C30 slots (e.g. `0.5 s (10f / 15f)`).
+- **Post-release**: `Camera d3` (default), `Max`, `1 s`, `2 s`, or `3 s` (controls `d3` post-release burst while `d3` is greyed
+  out, scaled to the active fps).
+- **Now**: live status line showing the active mode, bit depth/interval (in H+), active C15/C30 mode/frames (`C20 RAW 10f live`),
+  or active guard notices (`HLG: RAW off, HEIF only`, `16:9/1:1 off in C15/C30`, `C15/C30: JPG/HEIF is L`).
 
-The module keeps checking the release mode while Fenestra runs and changes the bit depth after you switch into or out of H+.
-Before a burst, the **Now** row tells you which bit depth the camera will use.
+Settings are saved across power-off in one small file, `FENESTRA/zfbs.sel`, backward-compatible with v0.1–v0.3:
 
-The choice is remembered across power-off in one small file, `FENESTRA/zfbs.sel` (text `zf-burst h=1 s=2`; `h` 1 = 12-bit
-on, 0 = off; `s` 0 / 1 / 2 = 14 / 15 / 16 fps), rewritten on each change. Fenestra's card access can only create files, so
-the module deletes the old file first with the camera's own card delete function. Versions up to v0.2.0 created a new
-`zfbsNNNN.sel` for every change: at the first start of this version the newest of those is applied and saved as `zfbs.sel`,
-and the numbered files are deleted.
+```text
+zf-burst h=1 s=0 m=0 c=0 k=0 b=0 p=0 t=5 r=0 d=9 o=9
+```
 
-**Power-off while in H+:** the bit depth is a camera setting, and the camera may store it when it is switched off. If the
-camera is switched off in H+ and later started without Fenestra (or with this module disabled), NEF may stay 12-bit in every
-release mode. Starting Fenestra with the module once sets it back. To be sure, switch away from H+ before you power off or
-disable the module.
+(`h` H+ 12-bit, `s` H+ speed, `m` C15+C30 mod, `c` C15 speed, `k` C30 speed, `b` RAW compression, `p` pre-capture mode,
+`t` tenths 1..10, `r` post-release, `d`/`o` saved stock `d3` pre-/post-release values `0..3` or `9` unset). Legacy
+`zfbsNNNN.sel` files from v0.1–v0.2 are automatically migrated and removed.
 
-## Build
+**Power-off while in H+:** the bit depth is a camera setting, and the camera may store it when switched off. Switch away from H+
+before powering off or disabling the module so stock boots remain 14-bit.
 
-Build with the Fenestra version above, an AArch64 cross compiler and GNU binutils for AArch64
-(2.42 reproduces the released `.wlm`).
+## Build & test
+
+Build with the Fenestra version above, GCC 13 for AArch64, and GNU binutils 2.42+ for AArch64.
 
 ```sh
-# in the Fenestra checkout
-mkdir -p modules/zf-burst && cp /path/to/zf-burst/src/module.c modules/zf-burst/
-python3 host/build_sdk_module.py modules/zf-burst/module.c \
+# 1. Regenerate clean-room C20/C25 PNG icons & EL1 payload header (optional; pre-generated headers are committed)
+python3 tools/generate_icons.py --check
+python3 tools/generate_payload.py --check
+
+# 2. Build zf-burst.wlm inside the Fenestra checkout
+mkdir -p modules/zf-burst && cp -R /path/to/zf-burst/src modules/zf-burst/src
+python3 host/build_sdk_module.py modules/zf-burst/src/module.c \
     --id zf-burst --target zf-c301 --optimize s --output-dir build/zf-burst
 ```
 
-The decision logic (which release-mode values count as H+, the bit depth asked for, the interval words written and accepted,
-the save file, the status text, and that every text is drawable in all camera languages) has a host unit test that needs no
-camera or emulator:
+Host unit tests (no camera or emulator required):
 
 ```sh
-cc -std=c11 -w -I src -I /path/to/Fenestra/include -o test_logic tests/test_logic.c && ./test_logic
+cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -I src -I /path/to/Fenestra/include -o test_logic tests/test_logic.c && ./test_logic
+cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -I src/payload -o test_nef tests/test_nef.c && ./test_nef
+python3 tests/test_icons.py
 ```
 
 ## Test status
 
 | Check | Result |
 |---|---|
-| Preflight words match the C 3.01 firmware (stock EG and two Fenestra link81 cores) | passed |
-| `.wlm` package validation for `zf-c301`; the release `.wlm` is reproduced byte-for-byte by Fenestra's `build_sdk_module.py` | passed |
-| Host unit test `tests/test_logic.c`: H+ detection; bit depth for H+ / CH / CL / S / C15 / C30 / unread values, option on / off, stopping; interval words for 14 / 15 / 16 fps, accepted and foreign words; save file name, parser and format; remove paths and migration from numbered files; status text; all texts drawable in every UI language and at most 27 characters | passed |
-| zf-qemu on the link81 Fenestra firmware, H+ selected: after Fenestra activation the capture's bit-depth flag (`0x0A03CD91A8`) changed from 1 (14-bit) to 0 (12-bit) and stayed 0; without the module it stayed 1 | passed |
-| zf-qemu, wrong firmware (one preflight value changed in a test build): the module stays inactive and the bit-depth flag stays 1 | passed |
-| zf-qemu, saved choice 16 fps: the three 12-bit H+ interval words became 62 ms, the 14-bit words stayed 89 / 89 / 120 ms, bit-depth flag 0 | passed |
-| zf-qemu, v0.3.0 one save file: five numbered `zfbs0000…0004.sel` (newest 16 fps) → 16 fps applied, card afterwards holds only `ZFBS.SEL` (`h=1 s=2`); with `zfbs.sel` (15 fps) plus numbered files → `zfbs.sel` wins (66 ms), numbered files deleted, `zfbs.sel` unchanged; a test build that rewrites `zfbs.sel` at start deleted and recreated it | passed |
-| Nikon Zf C 3.01 with Fenestra (real camera), mechanical shutter: NEF in H+ at 13.8–14.0 / 15.0–15.2 / 16.1 fps (1/500 s) for 14 / 15 / 16 fps, and 14.2 / 16.0 fps (1/2000 s) for 14 / 16 fps; intervals of 58–50 ms all stopped at 16.4 fps (1/500 s) and 16.8 fps (1/2000 s) | passed |
-
-Not measured: the H+ rate with the electronic shutter, the 15 / 16 fps rates with the electronic front-curtain shutter, and how
-long a burst lasts before the buffer fills (this depends on the card).
+| Preflight, all 18 `.text` hook words, 17 `.data` pointers, 6 `.data` words, and zeroed Caves A/B verified against stock C 3.01 EG and Fenestra `link81` | passed |
+| `.wlm` package validation for `zf-c301` (`relocations = 0`, `entry_abi = 1`) | passed |
+| Host unit test `tests/test_logic.c` (75 checks under ASan/UBSan): H+ & HSFC logic, alignment & cave disjointness, 15/20/25/30 fps pre/post counts, `zfbs.sel` round-trip & legacy migration, CJK-safe UI validation, full simulated IPC boot/arm/busy-holdoff/200 ms quiet-gap restore/live-hook restart/foreign-word rejection | passed |
+| Host unit test `tests/test_nef.c` (2,555 checks under ASan/UBSan): FX/DX/16:9/1:1 crops, 1.0–7.0 bpp TicoRAW tiers, C7D5 CRCs, MakerNote merge, PreviewIFD, truncation & corruption fuzzing | passed |
+| Host unit test `tests/test_icons.py` (4/4): clean-room 72×36, 64×32, 68×36 8-bit grayscale PNG structure & reproducibility | passed |
+| `zf-qemu` v0.4 + `zf-topscreen` coexistence (`link81` Fenestra): boot (stock) → activate (`m=0`, Caves A & B staged, `armed=0`, all 35 sites + 6 `.data` words stock, `zf-topscreen` live) → `C15 + C30 mod = On` + `C15 speed = C20` (all 35 sites patched, `armed=1`, `0x0A02AE777C = 30`, `0x7022` icons) → `Off (stock)` (all 35 sites + 6 `.data` words restored to stock, `zf-topscreen` intact, `ZFBS.SEL` persisted, 0 serial faults) | passed |
+| Nikon Zf C 3.01 real camera — H+ 12-bit RAW at 14 / 15 / 16 fps (mechanical shutter) | passed (v0.2–v0.3) |
+| Nikon Zf C 3.01 real camera — v0.4 C15/C30 RAW + pre-capture + C20/C25 hardware checklist | pending bench test |
 
 ## Disclaimer
 

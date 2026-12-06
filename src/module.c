@@ -49,6 +49,7 @@
 #define SEL_BUF_CAP     96u
 #define UPLOAD_CHUNK    512u
 #define POLL_EVERY      4u
+#define QUIET_GAP_MS    200u
 #define STOP_BUDGET_MS  1400u
 #define CAVE_PAGES      3u
 
@@ -699,14 +700,12 @@ static void finish_disarm_props(void) {
 static void begin_hsfc_sync(void) {
     if (!hsfc_ok || !caves_ready) { hsfc_dirty = 0u; end_pass(); return; }
     if (hm == 0u || stopping) {
-        if (!any_hsfc_patched()) { finish_disarm_props(); return; }
-        quiet_passes = 0u;
-        last_quiet_ms = 0u;
-        if (cur_armed) { stage = ST_DISARM_W; return; }
+        if (!any_hsfc_patched()) { quiet_passes = 0u; last_quiet_ms = 0u; finish_disarm_props(); return; }
+        if (cur_armed) { quiet_passes = 0u; last_quiet_ms = 0u; stage = ST_DISARM_W; return; }
         idx = 0u; busy_acc = 0u; stage = ST_DIS_BUSY_RD;
         return;
     }
-    if ((pm != 0u || orig_d3 <= 3u) && orig_d3 > 3u && get_h) { stage = ST_READ_ORIG_D3; return; }
+    if (pm != 0u && orig_d3 > 3u && get_h) { stage = ST_READ_ORIG_D3; return; }
     if (pr != 0u && orig_post > 3u && get_h) { stage = ST_READ_ORIG_POST; return; }
     cfg_idx = 0u;
     stage = ST_CFG_WRITE;
@@ -740,6 +739,19 @@ static void load_done(void) {
     hsfc_dirty = 1u;
     d3_dirty = (hm != 0u && (pm != 0u || d3_overridden));
     to_poll();
+}
+static void enter_caves_or_load(void) {
+    if (!hsfc_ok) {
+        if (files_h) stage = ST_MAIN_OPEN; else to_poll();
+        return;
+    }
+    /* Never overwrite Cave A/B while hooks are live on a module restart. */
+    if (reuse_state && (cur_armed || hooks_live_count() != 0u || ptrs_live_count() != 0u)) {
+        caves_ready = 1u;
+        if (files_h) stage = ST_MAIN_OPEN; else load_done();
+        return;
+    }
+    stage = reuse_state ? ST_DECL_CA : ST_ALLOC_STATE;
 }
 static void after_probe(void) { if (sel_last1 && !have_main) stage = ST_SEL_OPEN; else load_done(); }
 
@@ -916,7 +928,8 @@ static void advance(const FxServiceReply *rp, uint64_t now_ms) {
     case ST_OPEN_MEM:
         if (res == FX_OK && rp->value[0]) {
             mem_h = rp->value[0];
-            stage = files_h ? ST_ALLOC_PATH : (hsfc_ok ? (reuse_state ? ST_DECL_CA : ST_ALLOC_STATE) : ST_MAIN_OPEN);
+            if (files_h) stage = ST_ALLOC_PATH;
+            else enter_caves_or_load();
         } else {
             hsfc_fail("no core.memory");
             stage = files_h ? ST_MAIN_OPEN : ST_UI_QUERY;
@@ -926,16 +939,17 @@ static void advance(const FxServiceReply *rp, uint64_t now_ms) {
         if (res == FX_OK && rp->value[0] && rp->value[1]) {
             path_buf = rp->value[0]; path_addr = rp->value[1]; stage = ST_PATH_MAIN;
         } else {
-            stage = hsfc_ok ? (reuse_state ? ST_DECL_CA : ST_ALLOC_STATE) : ST_MAIN_OPEN;
+            enter_caves_or_load();
         }
         break;
-    case ST_PATH_MAIN: stage = res == FX_OK ? ST_DECL_RM : (hsfc_ok ? (reuse_state ? ST_DECL_CA : ST_ALLOC_STATE) : ST_MAIN_OPEN); break;
+    case ST_PATH_MAIN:
+        if (res == FX_OK) stage = ST_DECL_RM;
+        else enter_caves_or_load();
+        break;
     case ST_DECL_RM:   stage = ST_OPEN_RM; break;
     case ST_OPEN_RM:
         if (res == FX_OK && rp->value[0]) rm_h = rp->value[0];
-        if (hsfc_ok) stage = reuse_state ? ST_DECL_CA : ST_ALLOC_STATE;
-        else if (files_h) stage = ST_MAIN_OPEN;
-        else to_poll();
+        enter_caves_or_load();
         break;
     case ST_ALLOC_STATE:
         if (res == FX_OK && rp->value[0] && rp->value[1]) {
@@ -1099,7 +1113,7 @@ static void advance(const FxServiceReply *rp, uint64_t now_ms) {
         stage = ST_ARM_KEPT_RD;
         break;
     case ST_ARM_KEPT_RD:
-        if (res != FX_OK || (uint32_t)rp->value[0] != 0u) busy_acc = 1u;
+        if (res != FX_OK || rp->value[0] != 0u) busy_acc = 1u;
         if (busy_acc) { end_pass(); break; } /* retry next poll while camera is shooting */
         stage = ST_ARM_WRITE;
         break;
@@ -1145,9 +1159,10 @@ static void advance(const FxServiceReply *rp, uint64_t now_ms) {
         stage = ST_DIS_KEPT_RD;
         break;
     case ST_DIS_KEPT_RD:
-        if (res != FX_OK || (uint32_t)rp->value[0] != 0u) busy_acc = 1u;
+        if (res != FX_OK || rp->value[0] != 0u) busy_acc = 1u;
         if (busy_acc) {
             quiet_passes = 0u;
+            last_quiet_ms = 0u;
             if (stopping && now_ms >= stop_deadline_ms) {
                 /* S6 rule: never unpatch .text under a live burst; leave armed == 0 pass-through. */
                 finish_disarm_props();
@@ -1160,13 +1175,25 @@ static void advance(const FxServiceReply *rp, uint64_t now_ms) {
         if (quiet_passes == 0u) {
             quiet_passes = 1u;
             last_quiet_ms = now_ms;
-            idx = 0u; busy_acc = 0u; stage = ST_DIS_BUSY_RD;
+            if (stopping) { idx = 0u; busy_acc = 0u; stage = ST_DIS_BUSY_RD; }
+            else end_pass();
             break;
         }
-        if (now_ms > last_quiet_ms && now_ms - last_quiet_ms < 20u && !stopping) {
-            end_pass(); /* wait >= 20 ms between the two quiet checks when interactive */
+        if (now_ms >= last_quiet_ms && now_ms - last_quiet_ms < QUIET_GAP_MS) {
+            if (stopping) {
+                if (now_ms >= stop_deadline_ms) {
+                    quiet_passes = 0u; last_quiet_ms = 0u;
+                    idx = 0u; next_rest_dw();
+                } else {
+                    idx = 0u; busy_acc = 0u; stage = ST_DIS_BUSY_RD;
+                }
+            } else {
+                end_pass(); /* wait >= 200 ms between the two quiet checks when interactive */
+            }
             break;
         }
+        quiet_passes = 0u;
+        last_quiet_ms = 0u;
         idx = 0u; next_rest_dw();
         break;
     case ST_REST_DW_W:
@@ -1438,7 +1465,7 @@ static void submit(const FxServiceModule *api) {
     case ST_ARM_BUSY_RD:
     case ST_DIS_BUSY_RD:(void)mach_read(api, k_busy_va[idx], k_busy_bytes[idx]); break;
     case ST_ARM_KEPT_RD:
-    case ST_DIS_KEPT_RD:(void)mach_read(api, state_addr + (uint64_t)offsetof(struct zfb_state, kept), 4u); break;
+    case ST_DIS_KEPT_RD:(void)mach_read(api, state_addr + (uint64_t)offsetof(struct zfb_state, kept), 8u); break;
     case ST_ARM_WRITE:  (void)mach(api, FX_MACHINE_WRITE, state_addr + 4u, 1u, 4u); break;
     case ST_DISARM_W:   (void)mach(api, FX_MACHINE_WRITE, state_addr + 4u, 0u, 4u); break;
     case ST_ARM_CLEAN:

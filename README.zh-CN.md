@@ -1,23 +1,30 @@
 <p align="right"><a href="README.md">English</a> | <b>简体中文</b></p>
 
-# zf-burst — 让尼康 Zf 在高速连拍（扩展）下以 14、15 或 16 幅/秒拍摄 RAW
+# zf-burst — 尼康 Zf 的 H+ 14–16 fps RAW 与 C15/C30 RAW + 预拍模块
 
 一个用于 **尼康 Zf（固件 C 3.01）** 的 [Fenestra](https://github.com/WonderLantern/Fenestra) `.wlm` 模块
 （模块文件 `zf-burst.wlm`，模块 id `zf-burst`）。
 
-在高速连拍（扩展）模式（下文写作 **H+**）下，Zf 拍摄 JPEG 和 HEIF 为 14 幅/秒，而拍摄 NEF (RAW) 和 NEF + JPEG/HEIF
-只有 11 幅/秒。装上本模块后，H+ 拍摄 NEF 可达到 JPEG 的速度：使用机械快门或电子前帘快门时为 **14 幅/秒**，
-还可选择 **15 或 16 幅/秒**。
+`zf-burst` v0.4 在尼康 Zf 上提供两项独立功能：
 
-| 释放模式 | NEF (RAW)、NEF + JPEG/HEIF，原厂 | 装有 zf-burst |
+1. **H+（高速连拍扩展）：** 使 NEF (RAW) 与 NEF + JPEG/HEIF 达到 JPEG 的连拍速度——机械快门或电子前帘快门
+   下为 **14 幅/秒**，并可选 **15 或 16 幅/秒**。
+2. **C15 / C30 高速画面捕捉（HSFC，默认关闭）：** 在 C15 与 C30 下解锁 **NEF (RAW)** 与 **NEF + JPEG**
+   （L 尺寸，画质档位与 `★` 跟随相机），同时支持 **0.1–1.0 秒（0.1 秒步进）预拍** 与关闭预拍全按连拍；支持
+   **FX 与 DX**、全部四种 **双卡角色**（溢出、备份、主卡 RAW + 副卡 JPEG、JPEG + JPEG）、可选
+   **TicoRAW 压缩档位（2.0–7.0 bpp 或跟随相机）**，以及 **15 / 20 / 25 / 30 幅/秒** 帧率与实时
+   **C20 / C25** 文字和图标。
+
+| 释放模式 | 尼康 Zf 原厂 | 装有 `zf-burst` |
 |---|---|---|
-| H+，机械快门或电子前帘快门 | 11 幅/秒，14 位 NEF | **14 幅/秒**（用 *H+ speed* 可选 **15 / 16 幅/秒**），12 位 NEF |
-| H+，电子快门（静音模式） | 8.3 幅/秒，14 位 NEF | 12 位 NEF；速度未实测（JPEG：15 幅/秒） |
-| 其他所有释放模式（S、CL、CH、C15、C30、自拍） | 与原厂相同，14 位 NEF | 不变，14 位 NEF |
+| **H+**，机械快门 / 电子前帘快门 | 11 幅/秒，14 位 NEF | **14 幅/秒**（用 *H+ speed* 可选 **15 / 16 幅/秒**），12 位 NEF |
+| **H+**，电子快门（静音模式） | 8.3 幅/秒，14 位 NEF | 12 位 NEF；速度未实测（JPEG：15 幅/秒） |
+| **C15 / C30**（开启 *C15 + C30 mod*） | 15 / 30 幅/秒，仅 JPEG/HEIF，d3 `0.3 / 0.5 / 1.0 s` | **15 / 20 / 25 / 30 幅/秒**，**RAW / RAW+JPEG / JPEG**，**0.1–1.0 秒**预拍（或关闭），FX + DX，双卡角色 |
+| 其他所有释放模式（S、CL、CH、自拍） | 与原厂相同，14 位 NEF | 不变，14 位 NEF |
 
 *H+ speed* 也作用于 H+ 下的 JPEG / HEIF。
 
-在 Zf 真机上实测（机械快门，12 位 NEF，按文件的亚秒级拍摄时间计算）：
+在 Zf 真机上实测（H+，机械快门，12 位 NEF，按文件的亚秒级拍摄时间计算）：
 
 | *H+ speed* | 1/500 秒 | 1/2000 秒 |
 |---|---|---|
@@ -25,11 +32,24 @@
 | 15 fps | 15.0–15.2 幅/秒 | — |
 | 16 fps | 16.1 幅/秒 | 16.0 幅/秒 |
 
-相机最快约为 16.4 幅/秒（1/500 秒）或 16.8 幅/秒（1/2000 秒）：短于 62 ms 的间隔都试过，全部停在这个上限，所以不提供。
-快门速度较慢时所有速度都会降低，因为每一帧都要加上曝光时间（1/125 秒时所有设置都约为 13 幅/秒）。
+H+ 下相机最快约为 16.4 幅/秒（1/500 秒）或 16.8 幅/秒（1/2000 秒）：短于 62 ms 的间隔均停在这个上限，因此不提供。
+快门速度较慢时所有速度都会降低，因为每一帧都要加上曝光时间（1/125 秒时所有 H+ 设置均约为 13 幅/秒）。
 
-**代价：** 在 H+ 下拍摄的 NEF 为 12 位而不是 14 位，暗部的色阶略少（其他释放模式下 NEF 仍为 14 位）。15 和 16 幅/秒让机械快门
-运行得比尼康标称的 14 幅/秒更快：快门磨损更多，而且这两个速度下的画面完整性只检查过几组连拍。
+### 代价与限制
+
+- **H+ 12 位与超频：** H+ 下拍摄的 NEF 为 12 位而非 14 位，暗部色阶略少（其他释放模式仍为 14 位 NEF）。15 和 16 幅/秒
+  使机械快门运行速度快于尼康标称的 14 幅/秒（快门磨损更多）。
+- **C15/C30 12 位读出封装于 14 位 TicoRAW NEF：** Zf 的高速传感器通道以 12 位（`6064×4040`）读出并送入 TicoRAW 编码器。
+  输出 NEF 写入尼康 14 位 TicoRAW 容器（`BitsPerSample = 14`、黑电平 `1008`、`Compression = 34713`），以保证曝光和色彩与
+  原厂 TicoRAW NEF 一致。
+- **TicoRAW 压缩：** 高速通道在物理上不支持真无损压缩。*Follow camera* 模式下，相机设为 *无损压缩* 时自动映射为
+  **高效率★（5.0 bpp）**；*高效率*（3.0 bpp，225 帧环形缓冲）与 *高效率★*（5.0 bpp，112 帧）直接跟随相机；模块另提供
+  **2.0、4.0、6.0（112 帧）和 7.0 bpp（90 帧）** 固定码率选项。
+- **C15/C30 下的 JPEG 尺寸、影像区域与 HLG：** 伴生 JPEG 尺寸固定为 **L**（Fine/Normal/Basic 精细度与 `★` 跟随相机）。
+  支持 **FX**（`6048×4032`）和 **DX**（`3984×2656`），**16:9** 与 **1:1** 在 C15/C30 下仍不可选。静止图像色调模式为
+  **HLG** 时拒绝 RAW 路径，回退为原厂 `.HIF`。
+- **C15/C30 真机状态：** v0.4 的 C15/C30 管线已通过全部主机测试（NEF 生成器、状态机、图标）与 `zf-qemu` 共存验证，
+  **真机实拍尚未完成**（见 [docs/hsfc-precapture.zh-CN.md](docs/hsfc-precapture.zh-CN.md#真机硬件测试清单v04)）。
 
 > [!WARNING]
 > 固件模块在相机固件内部以完全权限运行。故障可能导致相机死机或崩溃、损坏存储卡，或需要取出电池。
@@ -37,17 +57,17 @@
 
 ## 工作原理
 
-RAW 的 H+ 较慢，是因为 Zf 以 14 位记录 NEF，而以 14 位读出传感器需要更长时间。固件里有一个 12/14 位 RAW 设置
-（`RawAdBits`），但 Zf 的菜单不显示它，所以它始终为 14 位。设为 12 位后，H+ 下的 NEF 可达到 JPEG 的速度。
+- **H+（[docs/h-plus-raw.zh-CN.md](docs/h-plus-raw.zh-CN.md)）：** 监视释放模式，仅在选中 H+ 时把隐藏的 `RawAdBits`
+  （`0x0600040A`）设为 12 位，其他所有模式（包括 C15/C30）均保持 14 位。*H+ speed* 将内存中的 12 位 CH 扩展帧间隔表
+  （`0x0A02B71FD0`）改为 66 ms（15 fps）或 62 ms（16 fps）。
+- **C15 / C30（[docs/hsfc-precapture.zh-CN.md](docs/hsfc-precapture.zh-CN.md)）：** 原厂 C15/C30 本就会先把每帧以
+  TicoRAW 写入 DRAM Pool `0x3E` 再生成 JPEG。开启 *C15 + C30 mod* 后，`zf-burst` 将 EL1 载荷加载到两块 12 KiB
+  DRAM 代码洞（`0x4126D000` 和 `0x41274000`，状态块位于 `core.memory`），在 JPEG 编码后保留 TicoRAW 槽位，封装
+  兼容原厂的 NEF 头与 640×424 预览图，通过相机自身的 DCF API 写入单卡或双卡，并按需调整传感器帧率（`15 / 20 / 25 / 30 fps`）、
+  预拍/后拍帧数以及 `C20` / `C25` 文字和图标。选择 **`Off (stock)`** 会立即解除激活，等待 9 点 HSFC 忙碌保护连续两次空闲
+  （间隔 ≥ 200 ms），然后把全部 `.text` 指令、`.data` 指针、`.data` 字和 `d3` 设置完整还原为原厂。
 
-模块监视释放模式。选择 H+ 时，它把这个设置改为 12 位；在其他所有释放模式下，以及 Fenestra 停止模块时，
-它把设置改回 14 位。除此之外它什么都不改：没有挂钩，不修改代码，自己也不写内存。它通过固件自身的设置函数读写
-这个设置，与 Fenestra 的 photo-tools 模块使用的函数相同。
-
-*H+ speed*（默认关闭）：固件按一张很小的帧间隔表控制 H+ 的节奏，12 位为 71 ms（14 幅/秒）。模块运行期间把这一项改为
-66 ms（15 幅/秒）或 62 ms（16 幅/秒），Fenestra 停止模块时再写回原厂值。这张表在内存中，所以不装模块时相机以原厂状态启动。
-
-细节和地址：[docs/h-plus-raw.zh-CN.md](docs/h-plus-raw.zh-CN.md)。
+细节和地址：[docs/h-plus-raw.zh-CN.md](docs/h-plus-raw.zh-CN.md) 与 [docs/hsfc-precapture.zh-CN.md](docs/hsfc-precapture.zh-CN.md)。
 
 ## 要求
 
@@ -56,11 +76,13 @@ RAW 的 H+ 较慢，是因为 Zf 以 14 位记录 NEF，而以 14 位读出传�
   `v0.1.0-2-g67ca45f`（提交 [`67ca45f`](https://github.com/WonderLantern/Fenestra/commit/67ca45f4a6d49a095ddf7ddb1dccd5954a56c780)），目标 `zf-c301`。
 - 一张 exFAT 格式、带有 Fenestra 使用的 `FENESTRA` 文件夹的存储卡。
 
-模块在做任何改动之前会先检查固件：它读取所依赖的三处代码（设置的读取 / 写入函数，以及保存释放模式的代码），
-只有在每处都是预期的 C 3.01 指令时才继续。否则它会在自己的页面上显示 "Wrong firmware, inactive"，不改动相机。
-写帧间隔表之前，它会检查要改的每个字：每个都必须是原厂值或模块自己的值，否则不碰这张表。
+模块在做任何改动前都会逐项校验固件预检字（8 个核心字、H+ 间隔表，以及 HSFC 所需的 Cave A/B 映射和全部 18 条 `.text`
+挂钩字、17 个 `.data` 指针和 6 个 `.data` 字）；任何一项不符，对应子系统都保持未激活状态且不改动相机。
 
-[zf-topscreen](https://github.com/QHXWL/zf-topscreen) v0.4.0 及以后的版本会在 *Burst speed* 模式下显示 zf-burst 设定的速度（`14`、`15`、`16`）。
+**模块共存：** Cave A（`0x4126D000`）、Cave B（`0x41274000`）及所有挂钩点与
+[zf-topscreen](https://github.com/QHXWL/zf-topscreen)（`0x4127E000`）、`zf-picctrl`、`zf-h265`、`zf-log`、
+`zf-viewassist` 和 `zf-lens120` 均不重叠。`zf-topscreen` v0.4.0 及以上版本会在 *Burst speed* 模式下显示 `zf-burst`
+设定的 H+ 帧率（`14`、`15`、`16`）。
 
 ## 安装
 
@@ -72,62 +94,80 @@ RAW 的 H+ 较慢，是因为 Zf 以 14 位记录 NEF，而以 14 位读出传�
    COPYFILE_DISABLE=1 cp -X zf-burst.wlm "/Volumes/<card>/FENESTRA/"
    find "/Volumes/<card>/FENESTRA" -name '._*' -delete
    ```
-3. 照常在相机上启动 Fenestra。选择 H+，查看 **Now** 一行（见下文）。
+3. 照常在相机上启动 Fenestra。H+ 12 位 RAW 默认开启；C15/C30 改装默认处于 **Off (stock)**，需在菜单中手动开启。
 
-要停用它，把文件改名为 `zf-burst.wlm.disabled`，或使用 Fenestra 的模块管理器。
+如需停用模块，请先在菜单中把 *C15 + C30 mod* 切回 `Off (stock)`，再将文件改名为 `zf-burst.wlm.disabled` 或使用
+Fenestra 模块管理器。
 
 ## 菜单
 
-Fenestra 菜单中的 **Burst speed** 页面（相机上的菜单文字为英文）：
+Fenestra 菜单中的 **Burst + Pre-capture** 页面（相机上的菜单文字为英文）：
 
-- **H+ RAW 12-bit**：`On (12-bit, 14 fps)`（默认）或 `Off (14-bit, 11 fps)`。选 `Off` 时，模块在所有释放模式下都保持 NEF 为 14 位。
-- **H+ speed**：`14 fps (stock)`（默认）、`15 fps (66 ms)` 或 `16 fps (62 ms)`，即机械快门、电子前帘快门和电子快门的
-  12 位 H+ 帧间隔。14 位的间隔（11 幅/秒）不变。
-- **Now**：是否选择了 H+、相机将使用的 NEF 位深以及 12 位 H+ 间隔，例如 `H+, 12-bit, 62 ms` 或 `not H+, 14-bit, 71 ms`。
-  缺少某项时这里会显示错误文字（例如 "Wrong firmware, inactive"）；`table --` 表示无法检查帧间隔表，此时 *H+ speed* 为灰色不可选。
+- **H+ RAW 12-bit**：`On (12-bit, 14 fps)`（默认）或 `Off (14-bit, 11 fps)`。
+- **H+ speed**：`14 fps (stock)`（默认）、`15 fps (66 ms)` 或 `16 fps (62 ms)`（仅作用于 12 位 H+）。
+- **C15 + C30 mod**：`Off (stock)`（默认）、`On (RAW + JPG)` 或 `On (speed + precap)`（保持原厂 JPEG，仅启用
+  C20/C25 帧率与自定义预拍）。选择 `Off (stock)` 会安全停用并还原全部固件挂钩与 `d3` 设置。
+- **C15 speed**：`15 fps (stock)`（默认）、`20 fps (C20)` 或 `25 fps (C25)`。
+- **C30 speed**：`30 fps (stock)`（默认）、`25 fps (C25)` 或 `20 fps (C20)`。
+- **RAW compression**：`Follow camera`（默认；HE → 3.0 bpp，HE★ 与无损 → 5.0 bpp），或固定档位 `2.0 bpp`、
+  `HE 3.0 bpp`、`4.0 bpp`、`HE* 5.0 bpp`、`6.0 bpp`、`7.0 bpp`。选择固定档位时，照片拍摄菜单 → *RAW 录制*
+  仅在 C15/C30 下置灰。
+- **Pre-capture**：`Stock (d3)`（默认）、`Off (0 s)`（关闭预拍，直接全按连拍 RAW）或 `On (0.1-1.0 s)`。非
+  `Stock (d3)` 时自定义设定 `d3` 置灰，并同步实时取景/取景器预拍图标。
+- **Pre-cap -0.1 s** / **Pre-cap +0.1 s**：以 0.1 秒步进调整预拍时长（`0.1 s`–`1.0 s`），并实时显示 C15 与 C30
+  槽位对应的帧数（例如 `0.5 s (10f / 15f)`）。
+- **Post-release**：`Camera d3`（默认）、`Max`、`1 s`、`2 s` 或 `3 s`（在 `d3` 置灰期间调节后拍时长，并按当前帧率缩放）。
+- **Now**：实时状态行，显示当前模式、H+ 位深/帧间隔、C15/C30 运行状态与帧数（如 `C20 RAW 10f live`），或回退提示
+  （`HLG: RAW off, HEIF only`、`16:9/1:1 off in C15/C30`、`C15/C30: JPG/HEIF is L`）。
 
-Fenestra 运行期间，模块会持续检查释放模式，在你切换进出 H+ 后更改位深。连拍之前，**Now** 一行会告诉你相机将使用哪种位深。
+所有选项保存在单个小文件 `FENESTRA/zfbs.sel` 中，向后兼容 v0.1–v0.3：
 
-所选项在关机后仍会保留，存放在一个小文件 `FENESTRA/zfbs.sel` 中（内容 `zf-burst h=1 s=2`；`h` 1 = 12 位开，0 = 关；
-`s` 0 / 1 / 2 = 14 / 15 / 16 幅/秒），每次更改时重写。Fenestra 的存储卡访问只能新建文件，所以模块先用相机自己的删除文件函数删掉旧文件。
-v0.2.0 及以前的版本每次更改都会新建一个 `zfbsNNNN.sel`：本版本第一次启动时应用其中最新的一个并存为 `zfbs.sel`，然后删除这些编号文件。
+```text
+zf-burst h=1 s=0 m=0 c=0 k=0 b=0 p=0 t=5 r=0 d=9 o=9
+```
 
-**在 H+ 下关机：** 位深是相机的一个设置，相机关机时可能会保存它。如果相机在 H+ 下关机，之后不启动 Fenestra
-（或停用了本模块）就开机，NEF 可能在所有释放模式下都保持 12 位。带本模块启动一次 Fenestra 即可改回。
-保险起见，在关机或停用模块之前先切换到 H+ 以外的模式。
+（`h` H+ 12 位，`s` H+ 速度，`m` C15+C30 改装，`c` C15 速度，`k` C30 速度，`b` RAW 压缩，`p` 预拍模式，`t` 十分之一秒
+1..10，`r` 后拍，`d`/`o` 保存的原厂 `d3` 预拍/后拍值 `0..3` 或未设置 `9`）。旧版本的 `zfbsNNNN.sel` 会自动迁移并清理。
 
-## 编译
+**在 H+ 下关机：** 位深是相机自身设置，相机关机时可能会保存它。建议关机或停用模块前切出 H+，确保脱离 Fenestra 启动时仍为 14 位。
 
-使用上述版本的 Fenestra、AArch64 交叉编译器和 AArch64 版 GNU binutils（2.42 可复现发布的 `.wlm`）编译。
+## 编译与测试
+
+使用上述版本的 Fenestra、AArch64 GCC 13 与 AArch64 GNU binutils 2.42+ 编译。
 
 ```sh
-# 在 Fenestra 检出目录中
-mkdir -p modules/zf-burst && cp /path/to/zf-burst/src/module.c modules/zf-burst/
-python3 host/build_sdk_module.py modules/zf-burst/module.c \
+# 1. 校验原创 C20/C25 PNG 图标与 EL1 载荷头文件（已生成并提交在仓库中）
+python3 tools/generate_icons.py --check
+python3 tools/generate_payload.py --check
+
+# 2. 在 Fenestra 检出目录中编译 zf-burst.wlm
+mkdir -p modules/zf-burst && cp -R /path/to/zf-burst/src modules/zf-burst/src
+python3 host/build_sdk_module.py modules/zf-burst/src/module.c \
     --id zf-burst --target zf-c301 --optimize s --output-dir build/zf-burst
 ```
 
-决策逻辑（哪些释放模式值算作 H+、要求的位深、写入和接受的间隔字、保存文件、状态文字，以及所有文字在每种相机语言下都能绘制）
-有一个主机单元测试，不需要相机或模拟器：
+主机单元测试（无需相机或模拟器）：
 
 ```sh
-cc -std=c11 -w -I src -I /path/to/Fenestra/include -o test_logic tests/test_logic.c && ./test_logic
+cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -I src -I /path/to/Fenestra/include -o test_logic tests/test_logic.c && ./test_logic
+cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -I src/payload -o test_nef tests/test_nef.c && ./test_nef
+python3 tests/test_icons.py
 ```
 
 ## 测试状态
 
 | 检查项 | 结果 |
 |---|---|
-| 预检代码字与 C 3.01 固件一致（原厂 EG 和两个 Fenestra link81 核心） | 通过 |
-| `zf-c301` 的 `.wlm` 包校验；Fenestra 的 `build_sdk_module.py` 可逐字节复现发布的 `.wlm` | 通过 |
-| 主机单元测试 `tests/test_logic.c`：H+ 识别；H+ / CH / CL / S / C15 / C30 / 未读取值下的位深；选项开 / 关；停止时；14 / 15 / 16 幅/秒的间隔字，接受和拒绝的字；保存文件名、解析和格式；删除路径和从编号文件迁移；状态文字；所有文字在每种界面语言下都能绘制且不超过 27 个字符 | 通过 |
-| zf-qemu，link81 Fenestra 固件，已选 H+：激活 Fenestra 后，拍摄的位深标志（`0x0A03CD91A8`）从 1（14 位）变为 0（12 位）并保持 0；不装模块时保持 1 | 通过 |
-| zf-qemu，错误固件（测试版本中改动了一个预检值）：模块不起作用，位深标志保持 1 | 通过 |
-| zf-qemu，保存的选择为 16 幅/秒：三个 12 位 H+ 间隔字变为 62 ms，14 位的字保持 89 / 89 / 120 ms，位深标志为 0 | 通过 |
-| zf-qemu，v0.3.0 单个保存文件：五个编号文件 `zfbs0000…0004.sel`（最新为 16 幅/秒）→ 应用 16 幅/秒，之后卡上只有 `ZFBS.SEL`（`h=1 s=2`）；`zfbs.sel`（15 幅/秒）加编号文件 → 以 `zfbs.sel` 为准（66 ms），编号文件被删除，`zfbs.sel` 不变；启动时重写 `zfbs.sel` 的测试版本把它删除后重新创建 | 通过 |
-| 尼康 Zf C 3.01 + Fenestra（真机），机械快门：14 / 15 / 16 幅/秒设置下 H+ 的 NEF 为 13.8–14.0 / 15.0–15.2 / 16.1 幅/秒（1/500 秒），14 / 16 幅/秒设置下为 14.2 / 16.0 幅/秒（1/2000 秒）；58–50 ms 的间隔都停在 16.4 幅/秒（1/500 秒）和 16.8 幅/秒（1/2000 秒） | 通过 |
-
-未实测：电子快门下 H+ 的速度、电子前帘快门下的 15 / 16 幅/秒，以及连拍在缓存填满前能持续多久（取决于存储卡）。
+| 预检字、全部 18 条 `.text` 挂钩、17 个 `.data` 指针、6 个 `.data` 字以及清零的 Cave A/B 在原厂 C 3.01 EG 与 Fenestra `link81` 中逐字核对 | 通过 |
+| `zf-c301` 的 `.wlm` 包校验（`relocations = 0`、`entry_abi = 1`） | 通过 |
+| 主机单元测试 `tests/test_logic.c`（ASan/UBSan 下 75 项）：H+ 与 HSFC 逻辑、对齐与代码洞不重叠、15/20/25/30 fps 预拍/后拍帧数、`zfbs.sel` 往返与旧版迁移、全语言安全 UI 校验、完整模拟 IPC 启动/启用/忙碌保持/200 ms 静默窗口还原/热重启不覆写活代码洞/异版固件拒绝 | 通过 |
+| 主机单元测试 `tests/test_nef.c`（ASan/UBSan 下 2,555 项）：FX/DX/16:9/1:1 裁剪、1.0–7.0 bpp TicoRAW 档位、C7D5 CRC、MakerNote 合并、PreviewIFD、截断与随机破坏模糊测试 | 通过 |
+| 主机单元测试 `tests/test_icons.py`（4/4）：原创 72×36、64×32、68×36 8 位灰度 PNG 结构与可复现性 | 通过 |
+| `zf-qemu` v0.4 + `zf-topscreen` 共存测试（`link81` Fenestra）：启动（原厂）→ 激活（`m=0`，Cave A/B 就位，`armed=0`，35 处挂钩 + 6 个 `.data` 字保持原厂，`zf-topscreen` 生效）→ `C15 + C30 mod = On` + `C15 speed = C20`（35 处挂钩生效，`armed=1`，`0x0A02AE777C = 30`，`0x7022` 图标）→ `Off (stock)`（全部 35 处挂钩 + 6 个 `.data` 字完整还原，`zf-topscreen` 完好，`ZFBS.SEL` 持久化，串口 0 异常） | 通过 |
+| 尼康 Zf C 3.01 真机 —— H+ 12 位 RAW 14 / 15 / 16 幅/秒（机械快门） | 通过（v0.2–v0.3） |
+| 尼康 Zf C 3.01 真机 —— v0.4 C15/C30 RAW + 预拍 + C20/C25 真机清单 | 待真机实测 |
 
 ## 免责声明
 

@@ -318,15 +318,10 @@ static uint32_t ocode(uint32_t t, uint32_t g, uint32_t old) {
 
 static void gui_requeue(uint32_t idx, uint32_t source) {
     uint64_t r = ZF_REC_TABLE + (uint64_t)idx * 0x68ull;
-    uint32_t n = r32(ZF_GUI_QCOUNT);
     w32(r + 0x10u, FN_GUI_PROP_GET(source));
     w8(r + 0x29u, 1u);
-    if (n <= 0x7Eu) {
-        w32(ZF_GUI_QLIST + 4ull * n, idx);
-        w32(ZF_GUI_QCOUNT, n + 1u);
-    } else {
-        w8(ZF_GUI_QFULL, 1u);
-    }
+    /* Mark QFULL rather than writing QLIST[0..]: callbacks run while 0x406B8A4C iterates QLIST. */
+    w8(ZF_GUI_QFULL, 1u);
     FN_EVENT_SET(ZF_GUI_EVENT, 4u);
 }
 
@@ -624,6 +619,12 @@ static int prepare_nef(struct zfb_state *st, const struct zfb_frame *f, uint64_t
     return 0;
 }
 
+static void db_remain_locked(void) {
+    if (FN_LOCK(ZF_G_CREATE_LOCK, 0xC8u, 50u) != ZF_DB_OK) return;
+    FN_DB_REMAIN(1u);
+    FN_UNLOCK(ZF_G_CREATE_LOCK);
+}
+
 static uint32_t dcf_register_nef(uint32_t slot, uint32_t jid, uint64_t total_bytes) {
     if (slot > 1u) return 1u;
     uint64_t db = r64(ZF_G_DB + 8ull * slot);
@@ -728,7 +729,7 @@ uint32_t hook_write(uint32_t sink, uint32_t fmt, uint64_t j) {
         out_st = FN_WRITE_ENTRY(0u, fmt, j);
     } else if (act == ACT_CANCEL_ONLY) {
         if (dcf_cancel_checked(jid)) {
-            FN_DB_REMAIN(1u);
+            db_remain_locked();
             out_st = 0u;
         } else {
             out_st = FN_WRITE_ENTRY(0u, fmt, j);
@@ -757,8 +758,10 @@ uint32_t hook_write(uint32_t sink, uint32_t fmt, uint64_t j) {
                 uint32_t nst = write_nef_seg(st, nid, m, raw_addr, raw_bytes, area, 0);
                 if (nst == 0u) {
                     st->n_nef++;
-                    FN_DB_REMAIN(1u);
+                    db_remain_locked();
                 } else {
+                    FN_DB_CANCEL(nid);
+                    db_remain_locked();
                     f->result = (int32_t)nst;
                     st->last_err = (int32_t)nst;
                     st->n_fail++;
@@ -768,9 +771,10 @@ uint32_t hook_write(uint32_t sink, uint32_t fmt, uint64_t j) {
                 uint32_t nst = write_nef_seg(st, nid, m, raw_addr, raw_bytes, area, 1);
                 if (nst == 0u && dcf_cancel_checked(jid)) {
                     st->n_nef++;
-                    FN_DB_REMAIN(1u);
+                    db_remain_locked();
                     out_st = 0u;
                 } else {
+                    if (nst != 0u) FN_DB_CANCEL(nid);
                     f->result = nst ? (int32_t)nst : -31;
                     st->last_err = f->result;
                     st->n_fail++;
