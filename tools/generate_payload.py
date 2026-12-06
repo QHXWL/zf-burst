@@ -60,6 +60,7 @@ TEXT_HOOKS = [
     ("ring_size",    0x41018448, 0x7100041F, "B",  "t_hook_s"),
     ("tdec_start",   0x40E6D648, 0x97FF7F24, "BL", "t_hook_d"),
     ("ready_margin", 0x40F5E5B8, 0x97FC1FFD, "BL", "t_hook_r"),
+    ("buf_pub",      0x40F60C64, 0x9400017E, "BL", "t_hook_buf_pub"),
     ("r_teardown",   0x40E68920, 0xF81D0FF6, "B",  "p_teardown"),
     ("ring_hold",    0x40E6D6C8, 0x9406AB5F, "BL", "t_hook_hold"),
     ("sink0_write",  0x40E67CB4, 0x97E18B45, "BL", "t_hook_write"),
@@ -108,6 +109,7 @@ CALLEE_PREFLIGHT = [
     (0x41146EC4, 0xD28B5D08),  # PA_TO_VA
     (0x40D30DEC, 0xA9BE53F5),  # DCACHE_INV_EX
     (0x40D30E74, 0xA9BE53F5),  # DCACHE_CLEAN_EX
+    (0x40F6125C, 0xD102C3FF),  # BUF_PUBLISH
 ]
 
 ROOT = Path(__file__).resolve().parents[1]

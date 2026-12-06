@@ -579,7 +579,7 @@ int main(void) {
     ok(sim_read_pa(sim_va_to_pa(ZFB_CAVE_A_VA), 4u) == ZFB_CAVE_MAGIC, "sim boot: Cave A magic uploaded");
     ok(sim_read_pa(sim_va_to_pa(ZFB_CAVE_A_VA) + ZFB_CAVE_STATE_OFF, 8u) == SIM_STATE_VA, "sim boot: Cave A state pointer patched");
     ok(sim_read_pa(SIM_STATE_VA, 4u) == ZFB_STATE_MAGIC && sim_read_pa(SIM_STATE_VA + 4u, 4u) == 0u, "sim boot: state magic written, armed==0");
-    ok(sim_all_hooks_equal_orig(), "sim boot (m=0): all 17 .text + 17 .data ptrs + 6 .data words untouched");
+    ok(sim_all_hooks_equal_orig(), "sim boot (m=0): all 18 .text + 17 .data ptrs + 6 .data words untouched");
     ok(sim_bits_zero_in_hsfc == 0u, "sim boot: DS 0x0600040A never set to 0 in C15");
 
     int ui_valid = 1;
@@ -610,7 +610,7 @@ int main(void) {
 
     ok(hm == 1u && c15 == 1u && pm == 2u && pt == 4u, "UI events updated hm=1, c15=1 (20fps), pm=2, pt=4 (0.4s)");
     ok(cur_armed == 1u && sim_read_pa(SIM_STATE_VA + 4u, 4u) == 1u, "HSFC armed == 1");
-    ok(sim_all_hooks_installed(), "all 17 .text + 17 .data ptrs + 6 .data words installed");
+    ok(sim_all_hooks_installed(), "all 18 .text + 17 .data ptrs + 6 .data words installed");
     ok((uint32_t)sim_read_pa(zfb_dword_va[0], 4u) == 30u, "0x0A02AE777C raised to 30 for C20");
     ok((uint32_t)sim_read_pa(zfb_dword_va[1], 4u) == 0x7022u, "C15 tile ID patched to 0x7022 (C20)");
     ok(orig_d3 == 1u && sim_ds_d3 == 2u, "orig_d3=1 saved and DS 0x02001945 synced to 2 (0.5s bucket for 0.4s)");

@@ -33,6 +33,8 @@
 #define ZF_POOL_GRANULES     450u
 #define ZF_RAW_W             6064u
 #define ZF_RAW_H             4040u
+#define ZF_HSFC_BUF_UNROUNDED 0x0A029323B8ull /* min(w20, card_rem - pre) before ceil10/top-decade snap */
+#define ZF_HSFC_BUF_DISP_RAW 0x0A029323E0ull  /* buffer display raw count read on DCF refresh */
 
 /* ---- native functions called by the payload */
 #define ZF_FN_PROP_GET       0x403F6118ull   /* (dsid) -> u32 */
@@ -57,6 +59,7 @@
 #define ZF_FN_DB_REMAIN      0x408734CCull   /* (notify) */
 #define ZF_FN_DCF_GET        0x40869504ull   /* (id) -> fo */
 #define ZF_FN_DCF_PUT        0x408696A0ull   /* (fo) */
+#define ZF_FN_BUF_PUBLISH    0x40F6125Cull   /* (disp, arg1) -> u64 */
 #define ZF_DB_OK             0x04350080u
 #define ZF_G_CREATE_LOCK     0x0A049E6BE8ull
 #define ZF_G_DB              0x0A049E6CF0ull /* [0] SD, [1] microSD */

@@ -51,6 +51,7 @@ typedef uint64_t (*fn_dcf_get_t)(uint32_t);
 typedef uint32_t (*fn_dcf_put_t)(uint64_t);
 typedef uint32_t (*fn_gui_cb_t)(uint32_t, uint64_t);
 typedef void     (*fn_ev_set_t)(uint64_t, uint32_t);
+typedef uint64_t (*fn_buf_pub_t)(uint32_t, uint32_t);
 
 #define FN_PROP_GET      ((fn_u32_u32_t)(uintptr_t)ZF_FN_PROP_GET)
 #define FN_ALLOC_SLOT    ((fn_alloc_t)(uintptr_t)ZF_FN_ALLOC_SLOT)
@@ -80,6 +81,7 @@ typedef void     (*fn_ev_set_t)(uint64_t, uint32_t);
 #define FN_CB_OCODE      ((fn_gui_cb_t)(uintptr_t)ZF_FN_CB_OCODE)
 #define FN_CB_STAR       ((fn_gui_cb_t)(uintptr_t)ZF_FN_CB_STAR)
 #define FN_CB_MODE       ((fn_gui_cb_t)(uintptr_t)ZF_FN_CB_MODE)
+#define FN_BUF_PUBLISH   ((fn_buf_pub_t)(uintptr_t)ZF_FN_BUF_PUBLISH)
 
 /* ---- TicoRAW bitrate & Pool 0x3E granule sizing */
 static const uint8_t k_rate_tenths[9] = { 10u, 20u, 30u, 40u, 50u, 60u, 70u, 15u, 25u };
@@ -147,7 +149,22 @@ uint32_t hook_s(uint32_t w0, uint32_t w1) {
     uint32_t stock = r32(ZF_SLOT_TABLE + (uint64_t)(w1 - 3u) * 4ull);
     const struct zfb_state *st = zfb_st();
     if (!raw_mod_on(st)) return stock;
-    return slot_for(desired_rate_idx(st), stock, ZF_RAW_W, ZF_RAW_H);
+    uint32_t rate_idx = desired_rate_idx(st);
+    if (st->kept > 0u) {
+        uint32_t latched = r32(ZF_G_REQ + 0xB8u);
+        if (latched < 9u) rate_idx = latched;
+    }
+    return slot_for(rate_idx, stock, ZF_RAW_W, ZF_RAW_H);
+}
+
+uint64_t hook_buf_pub(uint32_t disp, uint32_t arg1) {
+    const struct zfb_state *st = zfb_st();
+    if (raw_mod_on(st) && disp != 0u) {
+        uint32_t unrounded = r32(ZF_HSFC_BUF_UNROUNDED);
+        w32(ZF_HSFC_BUF_DISP_RAW, unrounded);
+        disp = unrounded;
+    }
+    return FN_BUF_PUBLISH(disp, arg1);
 }
 
 uint64_t hook_d(uint64_t cfg, uint64_t cb) {
@@ -664,7 +681,6 @@ static uint32_t dcf_register_nef(uint32_t slot, uint32_t jid, uint64_t total_byt
     struct { uint32_t type, zero; uint64_t bytes; } ent = { 2u, 0u, total_bytes };
     if (FN_LOCK(ZF_G_CREATE_LOCK, 0xC8u, 50u) != ZF_DB_OK) return 3u;
     uint32_t rc = FN_DB_ADD(db, jid, &ent);
-    if (rc == ZF_DB_OK) FN_DB_REMAIN(1u);
     FN_UNLOCK(ZF_G_CREATE_LOCK);
     return rc;
 }

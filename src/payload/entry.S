@@ -108,6 +108,7 @@ zfb_head:
         CALL_THUNK t_hook_write,   hook_write      /* BL 0x40E67CB4: Sink 0 write */
         CALL_THUNK t_hook_d3rule,  hook_d3rule     /* BL 0x405230B0: d3 row rule */
         CALL_THUNK t_hook_g,       hook_g          /* BL 0x403B5828: Pred 0x2F (Image quality unlock) */
+        CALL_THUNK t_hook_buf_pub, hook_buf_pub    /* BL 0x40F60C64: HSFC rXX publish */
         CALL_THUNK t_hook_s,       hook_s          /* B  0x41018448: ring slot size getter (replaced) */
         CALL_THUNK t_pre_c30,      pre_count_c30   /* .data 0x0A02AE7498 */
         CALL_THUNK t_pre_c15,      pre_count_c15   /* .data 0x0A02AE74B0 */
